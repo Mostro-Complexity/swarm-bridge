@@ -185,7 +185,9 @@ try:
     check("改动提交后 git stash 放行", git("git stash", 21) == "")
 
     cc("codex", "PermissionRequest", "Bash", {"command": "rm x"}, "w1")
-    check("Codex 等待批准时状态显示为等待用户", "Codex · WSL Test · 等待用户" in sh(BIN, "status"), sh(BIN, "status"))
+    is_wsl = os.path.exists("/proc/sys/kernel/osrelease") and "microsoft" in open("/proc/sys/kernel/osrelease").read().lower()
+    env_label = "WSL Test" if is_wsl else "Linux"
+    check("Codex 等待批准时状态显示为等待用户", f"Codex · {env_label} · 等待用户" in sh(BIN, "status"), sh(BIN, "status"))
     check("改占用超时", "25 分钟" in sh(BIN, "ttl", "25") and "25 分钟" in sh(BIN, "ttl"))
 
     # 暂停与排除
