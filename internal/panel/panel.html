@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Swarm Bridge</title>
+<style>
+:root{color-scheme:light dark;--line:color-mix(in srgb,CanvasText 15%,Canvas);--dim:color-mix(in srgb,CanvasText 60%,Canvas)}
+body{font:14px/1.5 system-ui,sans-serif;margin:0 auto;max-width:900px;padding:16px;background:Canvas;color:CanvasText}
+header{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+h1{font-size:18px;margin:0;flex:1}
+h2{font-size:15px;margin:24px 0 8px}
+button{font:inherit;padding:4px 14px;cursor:pointer}
+.item{border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:8px 0;overflow-wrap:anywhere}
+.dim{color:var(--dim)}
+.text{white-space:pre-wrap;margin-top:4px}
+#warn{color:#c33;font-weight:600}
+</style>
+<header><h1>Swarm Bridge</h1><span id="warn"></span><button id="toggle" disabled>暂停</button></header>
+<h2>会话</h2><div id="sessions"></div>
+<h2>消息</h2><div id="messages"></div>
+<h2>记录</h2><div id="history"></div>
+<script>
+const token = location.hash.slice(1), $ = id => document.getElementById(id);
+let paused = false;
+async function rpc(op) {
+  const r = await fetch("/panel/rpc", {method: "POST", headers: {Authorization: "Bearer " + token}, body: JSON.stringify({op})});
+  if (!r.ok) throw new Error(r.status);
+  return r.json();
+}
+// 页面上的内容来自各 agent，一律按纯文本插入。
+function el(cls, text) { const e = document.createElement("div"); e.className = cls; e.textContent = text; return e; }
+function fill(id, list, make) {
+  $(id).replaceChildren(...(list && list.length ? list.map(make) : [el("dim", "无")]));
+}
+function item(...rows) {
+  const box = el("item", "");
+  for (const [text, cls] of rows) if (text) box.append(el(cls || "", text));
+  return box;
+}
+async function refresh() {
+  try {
+    const d = JSON.parse((await rpc("snapshot")).text);
+    paused = d.Paused;
+    $("toggle").disabled = false;
+    $("toggle").textContent = paused ? "恢复" : "暂停";
+    $("warn").textContent = paused ? "拦截和消息已暂停" : "";
+    fill("sessions", d.Sessions, s => item(
+      [`${s.Agent} ${s.Code} · ${s.Env} · ${s.State} · ${s.Seen}`],
+      [s.Cwd && s.Cwd + (s.Branch ? `（分支 ${s.Branch}）` : ""), "dim"],
+      [s.Goal && "目标 " + s.Goal],
+      [s.Files && "正在改 " + s.Files.join(", "), "dim"]));
+    fill("messages", d.Messages, m => item(
+      [`${m.From} → ${m.To}`],
+      [`${m.At} · ${m.ID} · ${m.Status}${m.Note ? "（" + m.Note + "）" : ""}`, "dim"],
+      [m.Text, "text"]));
+    fill("history", d.History, h => item([`${h.At} ${h.Kind} ${h.Who} ${h.What}${h.Why ? " · 理由：" + h.Why : ""}`]));
+  } catch (e) {
+    $("toggle").disabled = true;
+    $("warn").textContent = "连不上中枢。重新运行 swarm-bridge panel 打开。";
+  }
+}
+$("toggle").onclick = async () => { await rpc(paused ? "resume" : "pause"); refresh(); };
+refresh();
+setInterval(refresh, 3000);
+</script>
+</html>

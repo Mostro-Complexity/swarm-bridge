@@ -1,0 +1,241 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+'
+
+permissions:
+  contents: write
+
+jobs:
+  windows-verify:
+    name: Verify Windows unit tests
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Run Windows tests & vet
+        run: |
+          go test -count=1 ./...
+          go vet ./...
+
+  release:
+    name: Build, test & publish GitHub Release
+    needs: [windows-verify]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Parse version tag
+        id: meta
+        shell: bash
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          if [[ ! "$TAG" =~ ^v([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
+            echo "Invalid version tag: $TAG (expected vX.Y.Z)" >&2
+            exit 1
+          fi
+          VERSION="${TAG#v}"
+          PATCH="${BASH_REMATCH[3]}"
+          if [[ "$PATCH" == "0" ]]; then
+            PRERELEASE="false"
+            TITLE="Swarm Bridge v${VERSION}"
+          else
+            PRERELEASE="true"
+            TITLE="Swarm Bridge v${VERSION} (Pre-release)"
+          fi
+          {
+            echo "tag=$TAG"
+            echo "version=$VERSION"
+            echo "patch=$PATCH"
+            echo "prerelease=$PRERELEASE"
+            echo "title=$TITLE"
+          } >> "$GITHUB_OUTPUT"
+          echo "Tag=${TAG} Version=${VERSION} Prerelease=${PRERELEASE}"
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Run Go unit tests & vet
+        run: |
+          go test -race -count=1 ./...
+          go vet ./...
+          GOOS=windows go vet ./...
+
+      - name: Build release binaries (-trimpath + injected tag version)
+        run: |
+          VERSION="${{ steps.meta.outputs.version }}" scripts/build.sh
+          got="$(./dist/swarm-bridge-linux-amd64 version)"
+          echo "Binary reports version: $got"
+          test "$got" = "${{ steps.meta.outputs.version }}"
+
+      - name: Run end-to-end verification on release binary
+        run: |
+          python3 -I scripts/e2e.py dist/swarm-bridge-linux-amd64
+          python3 -I scripts/e2e_msg.py dist/swarm-bridge-linux-amd64
+          FAKE_HOME="$(mktemp -d)"
+          mkdir -p "$FAKE_HOME/.claude" "$FAKE_HOME/.codex" "$FAKE_HOME/.gemini/config"
+          printf '{}\n' > "$FAKE_HOME/.claude/settings.json"
+          printf '{}\n' > "$FAKE_HOME/.claude.json"
+          printf '' > "$FAKE_HOME/.codex/config.toml"
+          printf '{"hooks":{}}\n' > "$FAKE_HOME/.codex/hooks.json"
+          printf '{}\n' > "$FAKE_HOME/.gemini/config/hooks.json"
+          printf '{"mcpServers":{}}\n' > "$FAKE_HOME/.gemini/config/mcp_config.json"
+          python3 -I scripts/e2e_install.py dist/swarm-bridge-linux-amd64 "$FAKE_HOME"
+          rm -rf "$FAKE_HOME"
+
+      - name: Generate SHA256 checksums
+        run: |
+          cd dist
+          sha256sum swarm-bridge-linux-amd64 swarm-bridge-windows-amd64.exe > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Generate release notes
+        env:
+          TAG: ${{ steps.meta.outputs.tag }}
+          VERSION: ${{ steps.meta.outputs.version }}
+          PRERELEASE: ${{ steps.meta.outputs.prerelease }}
+          REPO: ${{ github.repository }}
+        run: |
+          python3 - <<'PY'
+          import os, re, subprocess
+
+          tag = os.environ["TAG"]
+          ver = os.environ["VERSION"]
+          pre = os.environ["PRERELEASE"] == "true"
+          repo = os.environ["REPO"]
+
+          changelog = ""
+          if os.path.exists("CHANGELOG.md"):
+              text = open("CHANGELOG.md", encoding="utf-8").read()
+              m = re.search(rf"^## \[{re.escape(ver)}\][^\n]*\n(.*?)(?=^## \[|\Z)", text, re.M | re.S)
+              if m:
+                  changelog = m.group(1).strip()
+
+          if not changelog:
+              prev = subprocess.run(
+                  ["git", "describe", "--tags", "--abbrev=0", f"{tag}^"],
+                  capture_output=True, text=True
+              ).stdout.strip()
+              rev_range = f"{prev}..{tag}" if prev else tag
+              commits = subprocess.run(
+                  ["git", "log", "--no-merges", "--pretty=format:- %s (`%h`)", rev_range],
+                  capture_output=True, text=True
+              ).stdout.strip()
+              changelog = commits or f"- Automated release build for `{tag}`."
+
+          checksums = open("dist/SHA256SUMS.txt", encoding="utf-8").read().strip()
+
+          lines = []
+          if pre:
+              lines.append(
+                  "> [!WARNING]\n"
+                  f"> **Test Pre-release (`{tag}`)**: Under Swarm Bridge's versioning policy (`X.Y.Z`), "
+                  "versions where the third digit `Z != 0` are pre-release builds intended for testing. "
+                  "For stable releases (`Z = 0`), see the latest stable release.\n"
+              )
+
+          lines.append(f"## What's Changed in v{ver}\n")
+          lines.append(changelog + "\n")
+
+          lines.append("## Downloads (x86-64 / amd64)\n")
+          lines.append(
+              "| File | Platform | Notes |\n"
+              "| --- | --- | --- |\n"
+              "| `swarm-bridge-windows-amd64.exe` | Windows + WSL 2 | Single installer; embeds the Linux x86-64 binary and automatically configures detected WSL 2 distros |\n"
+              "| `swarm-bridge-linux-amd64` | Linux (x86-64) | Standalone binary for native Linux |\n"
+              "| `SHA256SUMS.txt` | All | SHA-256 checksums for verifying downloads |\n"
+          )
+
+          lines.append("## Quick Install / Upgrade\n")
+          lines.append(
+              "### Windows (including WSL 2)\n\n"
+              "Download `swarm-bridge-windows-amd64.exe` and run in PowerShell:\n\n"
+              "```powershell\n"
+              "# Optional: preview which config files will be updated\n"
+              ".\\swarm-bridge-windows-amd64.exe install --dry-run\n\n"
+              "# Install or upgrade (backs up existing configs to %USERPROFILE%\\.swarm-bridge\\backups\\)\n"
+              ".\\swarm-bridge-windows-amd64.exe install\n"
+              "```\n\n"
+              "### Linux (x86-64)\n\n"
+              "```bash\n"
+              f"curl -fLO https://github.com/{repo}/releases/download/{tag}/swarm-bridge-linux-amd64\n"
+              f"curl -fLO https://github.com/{repo}/releases/download/{tag}/SHA256SUMS.txt\n"
+              "sha256sum --ignore-missing -c SHA256SUMS.txt\n"
+              "chmod +x swarm-bridge-linux-amd64\n"
+              "./swarm-bridge-linux-amd64 install --dry-run\n"
+              "./swarm-bridge-linux-amd64 install\n"
+              "```\n\n"
+              "### Post-Install Checklist\n\n"
+              "1. **Restart** any already-open agent applications (Claude Code, Codex, Antigravity) so new hooks and MCP tools load.\n"
+              "2. **Codex**: run `codex` and enter `/hooks` to trust the `swarm-bridge` entries (once on Windows and once per WSL distro; untrusted hooks are skipped by Codex).\n"
+              "3. **Antigravity (optional idle wake)**: enable **Swarm Bridge 唤醒** in Antigravity Automations (disabled by default; without it, messages to idle sessions are delivered on their next activity).\n"
+          )
+
+          lines.append("## Checksums (`SHA256SUMS.txt`)\n")
+          lines.append("```text\n" + checksums + "\n```\n")
+          lines.append(
+              "Verify on Windows PowerShell:\n"
+              "```powershell\n"
+              "Get-FileHash .\\swarm-bridge-windows-amd64.exe -Algorithm SHA256\n"
+              "```\n"
+          )
+
+          lines.append("## Status & Known Limitations\n")
+          lines.append(
+              "- **Verified**: Automated unit tests and end-to-end tests (`e2e.py`, `e2e_msg.py`, `e2e_install.py`) run on every release. "
+              "Idle session wake for Claude Desktop and Codex Desktop has been verified in WSL sessions.\n"
+              "- **Not yet verified on real hosts / experimental**:\n"
+              "  - Antigravity idle wake relies on a user-enabled sidecar background process; currently verified only with mock `agentapi` commands, not yet confirmed end-to-end on a live Antigravity instance.\n"
+              "  - Native Windows agent sessions and Linux desktop apps have not yet been fully verified end-to-end.\n"
+              "  - Spawning brand-new sessions for another agent is not implemented yet (planned for a future version).\n"
+              "- **Technical constraints**:\n"
+              "  - Direct shell file edits (e.g., `sed -i`, code generators) cannot be blocked preemptively; Swarm Bridge notifies both sessions afterward, and those edits are outside Git guard tracking.\n"
+              "  - Git commands hidden inside shell scripts or aliases are not detected.\n"
+              "  - Architecture support is currently `x86-64` (`amd64`) only.\n"
+          )
+
+          open("release-notes.md", "w", encoding="utf-8").write("\n".join(lines))
+          PY
+
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.meta.outputs.tag }}
+          TITLE: ${{ steps.meta.outputs.title }}
+          PRERELEASE: ${{ steps.meta.outputs.prerelease }}
+        run: |
+          ASSETS=(
+            dist/swarm-bridge-linux-amd64
+            dist/swarm-bridge-windows-amd64.exe
+            dist/SHA256SUMS.txt
+          )
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release $TAG already exists; updating notes and assets..."
+            gh release upload "$TAG" "${ASSETS[@]}" --clobber
+            if [[ "$PRERELEASE" == "true" ]]; then
+              gh release edit "$TAG" --title "$TITLE" --notes-file release-notes.md --prerelease
+            else
+              gh release edit "$TAG" --title "$TITLE" --notes-file release-notes.md --prerelease=false --latest
+            fi
+          else
+            ARGS=(--title "$TITLE" --notes-file release-notes.md)
+            if [[ "$PRERELEASE" == "true" ]]; then
+              ARGS+=(--prerelease)
+            else
+              ARGS+=(--latest)
+            fi
+            gh release create "$TAG" "${ASSETS[@]}" "${ARGS[@]}"
+          fi

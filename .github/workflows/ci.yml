@@ -1,0 +1,91 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    name: Linux tests, build & e2e
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Run unit tests (with race detector)
+        run: go test -race -count=1 ./...
+
+      - name: Run go vet (Linux and Windows)
+        run: |
+          go vet ./...
+          GOOS=windows go vet ./...
+
+      - name: Build Linux and Windows binaries (-trimpath + version injection)
+        run: |
+          VERSION="0.2.0-ci" scripts/build.sh
+          got="$(./dist/swarm-bridge-linux-amd64 version)"
+          echo "Injected version: $got"
+          test "$got" = "0.2.0-ci"
+          test -s dist/swarm-bridge-linux-amd64
+          test -s dist/swarm-bridge-windows-amd64.exe
+
+      - name: Run core hook, file/git guard & MCP e2e
+        run: python3 -I scripts/e2e.py dist/swarm-bridge-linux-amd64
+
+      - name: Run messaging, wake & panel e2e
+        run: python3 -I scripts/e2e_msg.py dist/swarm-bridge-linux-amd64
+
+      - name: Run install/upgrade/uninstall e2e on synthetic config copy
+        run: |
+          FAKE_HOME="$(mktemp -d)"
+          mkdir -p "$FAKE_HOME/.claude" "$FAKE_HOME/.codex" "$FAKE_HOME/.gemini/config"
+          printf '{"model":"sonnet"}\n' > "$FAKE_HOME/.claude/settings.json"
+          printf '{"mcpServers":{}}\n' > "$FAKE_HOME/.claude.json"
+          printf 'model = "gpt-5"\n' > "$FAKE_HOME/.codex/config.toml"
+          printf '{"hooks":{}}\n' > "$FAKE_HOME/.codex/hooks.json"
+          printf '{}\n' > "$FAKE_HOME/.gemini/config/hooks.json"
+          printf '{"mcpServers":{}}\n' > "$FAKE_HOME/.gemini/config/mcp_config.json"
+          python3 -I scripts/e2e_install.py dist/swarm-bridge-linux-amd64 "$FAKE_HOME"
+          rm -rf "$FAKE_HOME"
+
+  windows:
+    name: Windows unit tests & smoke check
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Run unit tests & vet
+        run: |
+          go test -count=1 ./...
+          go vet ./...
+
+      - name: Build Windows binary & smoke check
+        shell: pwsh
+        run: |
+          $env:CGO_ENABLED = "0"
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          go build -trimpath -ldflags="-s -w -X github.com/Mostro-Complexity/swarm-bridge/internal/config.Version=0.2.0-ci" -o dist\swarm-bridge-windows-amd64.exe .\cmd\swarm-bridge
+          $ver = (& .\dist\swarm-bridge-windows-amd64.exe version).Trim()
+          if ($ver -ne "0.2.0-ci") { throw "Unexpected version: $ver" }
+          .\dist\swarm-bridge-windows-amd64.exe install --dry-run --no-wsl
