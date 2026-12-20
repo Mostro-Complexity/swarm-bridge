@@ -21,7 +21,7 @@
   <img src="docs/assets/demo.gif" alt="Swarm Bridge 3-second visual demo" width="100%" />
   <p>
     <sub>
-      <em>Illustrated walkthrough of Swarm Bridge v0.3.0.</em> · <a href="docs/assets/demo.mp4">Watch full 62-second HD video (MP4)</a>
+      <em>Illustrated walkthrough of Swarm Bridge v0.3.1.</em> · <a href="docs/assets/demo.mp4">Watch full 40-second HD video (MP4)</a>
     </sub>
   </p>
 </div>
@@ -68,11 +68,11 @@ curl -fsSL https://raw.githubusercontent.com/Mostro-Complexity/swarm-bridge/main
 - **Protects unsaved Git work** — Blocks risky repo-wide Git commands (`git stash`, `git add -A`, `git reset --hard`, branch switches) whenever another AI has uncommitted edits, while letting each AI commit its own files normally.
 - **Lets your AIs talk & wake each other up** — Instead of you playing messenger between windows, AIs send quick async messages to each other; idle sessions wake up automatically to answer.
 - **Lets one AI bring in another (opt-in)** — In folders you explicitly allow, one AI can spin up a fresh Claude, Codex, or Antigravity session to help with a subtask. Off by default.
-- **One dashboard & one-click pause** — Run `swarm-bridge panel` to see every active AI, their messages, and recent blocks in your browser (supports live **EN / 中文** toggle), with a big **Pause** button whenever you want to step in.
+- **One sleek dashboard & one-click pause** — Run `swarm-bridge panel` to open a Fluent-inspired local dashboard with Light/Dark themes, sidebar navigation, live activity timeline, **EN / 中文** toggle, and a big **Protection On/Off** switch whenever you want to step in.
 - **100% local & safe** — Runs quietly on your own computer (`127.0.0.1`), requires no cloud account, backs up your configs before installing, and never blocks your AIs if it isn't running.
 
 <div align="center">
-  <img src="docs/assets/panel-preview.png" alt="Swarm Bridge Local Browser Dashboard" width="760" />
+  <img src="docs/assets/panel-preview.png" alt="Swarm Bridge Local Browser Dashboard" width="100%" />
 </div>
 
 ### Everyday Commands
@@ -100,7 +100,7 @@ swarm-bridge update
 
 ---
 
-## Current Status (v0.3.0)
+## Current Status (v0.3.1)
 
 > [!IMPORTANT]
 > **What is verified today vs. what is still experimental:**

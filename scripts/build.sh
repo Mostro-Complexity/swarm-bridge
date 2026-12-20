@@ -28,6 +28,11 @@ fi
 export CGO_ENABLED=0
 mkdir -p dist internal/install/payload
 
+# Windows icon + version info (generated COFF resource; no third-party tools needed).
+if command -v python3 >/dev/null 2>&1; then
+  python3 scripts/gen_winres.py docs/assets/icon.ico "${VERSION:-0.0.0}"
+fi
+
 for arch in amd64; do
   GOOS=linux GOARCH="$arch" "$GO" build -trimpath -ldflags="$LDFLAGS" -o "dist/swarm-bridge-linux-$arch" ./cmd/swarm-bridge
   cp "dist/swarm-bridge-linux-$arch" internal/install/payload/swarm-bridge-linux

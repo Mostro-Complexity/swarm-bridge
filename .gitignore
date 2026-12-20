@@ -2,3 +2,6 @@
 /internal/install/payload/
 __pycache__/
 *.pyc
+
+# Generated Windows resources (scripts/gen_winres.py)
+cmd/swarm-bridge/*.syso
