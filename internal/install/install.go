@@ -26,6 +26,7 @@ import (
 
 type options struct {
 	dry, noWSL, checkUpdate bool
+	noPath                  bool
 	relay, distro           string
 	agents                  string
 }
@@ -191,6 +192,7 @@ func Run(cmd string, args []string, out io.Writer) error {
 	f.SetOutput(out)
 	f.BoolVar(&o.dry, "dry-run", false, i18n.T("Preview changes without modifying files", "只显示会改什么"))
 	f.BoolVar(&o.noWSL, "no-wsl", false, i18n.T("Skip WSL distros", "不处理 WSL 发行版"))
+	f.BoolVar(&o.noPath, "no-path", false, i18n.T("Do not add swarm-bridge to PATH (also: SWARM_BRIDGE_NO_PATH=1)", "不把 swarm-bridge 加进 PATH（也可设 SWARM_BRIDGE_NO_PATH=1）"))
 	f.BoolVar(&o.checkUpdate, "check-update", false, i18n.T("Check GitHub Releases for a newer version (doctor only)", "联网检查是否有新版本（仅 doctor）"))
 	f.StringVar(&o.relay, "wsl-relay", "", i18n.T("Path to Windows binary from inside WSL", "Windows 版程序在 WSL 里的路径"))
 	f.StringVar(&o.distro, "distro", "", i18n.T("WSL distro name", "WSL 发行版名"))
@@ -198,6 +200,7 @@ func Run(cmd string, args []string, out io.Writer) error {
 	if err := f.Parse(args); err != nil {
 		return err
 	}
+	o.noPath = o.noPath || noPathFromEnv()
 	e, err := newEnv(cmd == "uninstall")
 	if err != nil {
 		return err
@@ -275,8 +278,16 @@ func install(e env, o options, out io.Writer) error {
 	if !o.dry && expect != nil {
 		tell(cfg, "expect", expect)
 	}
+	hint := fullPathHint()
+	if !o.noPath {
+		fmt.Fprintln(out, "PATH"+i18n.T(":", "："))
+		var bad bool
+		if hint, bad = setupPath(e, o.dry, stamp, out); bad {
+			failed = true
+		}
+	}
 	if runtime.GOOS == "windows" && !o.noWSL {
-		if err := eachDistro("install", filepath.FromSlash(e.bin), o.agents, o.dry, out); err != nil {
+		if err := eachDistro("install", filepath.FromSlash(e.bin), o.agents, o.dry, out, distroExtra(o)...); err != nil {
 			fmt.Fprintln(out, err)
 			failed = true
 		}
@@ -304,6 +315,7 @@ func install(e env, o options, out io.Writer) error {
 			reportSidecar(e, out)
 		}
 	}
+	fmt.Fprintln(out, "\n"+hint)
 	if failed {
 		return errors.New(i18n.T("some steps did not succeed; see messages above", "有步骤没有成功，见上面的说明"))
 	}
@@ -391,8 +403,13 @@ func uninstall(e env, o options, out io.Writer) error {
 		fmt.Fprintln(out, t.name+i18n.T(":", "："))
 		failed = apply(t, o.dry, stamp, out) || failed
 	}
+	// 只在整体卸载时撤销 PATH；只卸某几个 agent 时程序还在，命令也该留着。
+	if o.agents == "" && !o.noPath {
+		fmt.Fprintln(out, "PATH"+i18n.T(":", "："))
+		failed = removePath(e, o.dry, stamp, out) || failed
+	}
 	if runtime.GOOS == "windows" && !o.noWSL {
-		if err := eachDistro("uninstall", filepath.FromSlash(e.bin), o.agents, o.dry, out); err != nil {
+		if err := eachDistro("uninstall", filepath.FromSlash(e.bin), o.agents, o.dry, out, distroExtra(o)...); err != nil {
 			fmt.Fprintln(out, err)
 			failed = true
 		}
@@ -504,6 +521,7 @@ func doctor(e env, o options, out io.Writer) error {
 	} else {
 		fmt.Fprintln(out, i18n.T("Configuration complete", "配置完整"))
 	}
+	reportPath(out)
 	for _, t := range e.targets() {
 		if t.name == "codex" && t.detected && wanted(o, t.name) {
 			reportTrust(e, out)
@@ -540,8 +558,8 @@ func doctor(e env, o options, out io.Writer) error {
 	}
 	if runtime.GOOS == "windows" && !o.noWSL {
 		fmt.Fprintln(out, i18n.T(
-			"To check WSL distros, run inside each distro: ~/.swarm-bridge/bin/swarm-bridge doctor",
-			"WSL 里的配置请在对应发行版运行：~/.swarm-bridge/bin/swarm-bridge doctor",
+			"To check WSL distros, run inside each distro: swarm-bridge doctor (or ~/.swarm-bridge/bin/swarm-bridge doctor)",
+			"WSL 里的配置请在对应发行版运行：swarm-bridge doctor（或 ~/.swarm-bridge/bin/swarm-bridge doctor）",
 		))
 	}
 	if bad {

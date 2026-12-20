@@ -101,6 +101,31 @@ jobs:
           if ($ver -ne "0.3.0-ci") { throw "Unexpected version: $ver" }
           .\dist\swarm-bridge-windows-amd64.exe install --dry-run --no-wsl
 
+      # Runs only on the disposable CI runner: edits the runner user's own HKCU\Environment Path.
+      - name: Install / reinstall / uninstall user PATH round trip (temp USERPROFILE)
+        shell: pwsh
+        run: |
+          $h = Join-Path $env:RUNNER_TEMP "sb-path-home"
+          New-Item -ItemType Directory -Force -Path $h | Out-Null
+          $env:USERPROFILE = $h
+          $env:SWARM_BRIDGE_HOME = Join-Path $h ".swarm-bridge"
+          $env:SWARM_BRIDGE_LANG = "en"
+          $bin = (Join-Path $env:SWARM_BRIDGE_HOME "bin").TrimEnd('\')
+          function Entries { @(([Environment]::GetEnvironmentVariable("Path", "User") -split ';') | Where-Object { $_ }) }
+          function Count { @(Entries | Where-Object { $_.TrimEnd('\') -eq $bin }).Count }
+          $before = (Entries) -join ';'
+          .\dist\swarm-bridge-windows-amd64.exe install --no-wsl
+          if ($LASTEXITCODE -ne 0) { throw "install failed" }
+          if ((Count) -ne 1) { throw "expected bin dir exactly once in user Path, got $(Count)" }
+          .\dist\swarm-bridge-windows-amd64.exe install --no-wsl
+          if ($LASTEXITCODE -ne 0) { throw "reinstall failed" }
+          if ((Count) -ne 1) { throw "reinstall must not duplicate the entry, got $(Count)" }
+          .\dist\swarm-bridge-windows-amd64.exe doctor --no-wsl
+          .\dist\swarm-bridge-windows-amd64.exe uninstall --no-wsl
+          if ($LASTEXITCODE -ne 0) { throw "uninstall failed" }
+          if ((Count) -ne 0) { throw "uninstall must remove the entry" }
+          if (((Entries) -join ';') -ne $before) { throw "other user Path entries changed" }
+
       - name: Run native Windows core e2e (hooks, file/git guard, MCP)
         shell: pwsh
         run: python -I scripts/e2e.py dist/swarm-bridge-windows-amd64.exe

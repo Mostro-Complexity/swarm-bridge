@@ -72,6 +72,7 @@ ENV = dict(
     SWARM_BRIDGE_CLAUDE=MOCK_CLAUDE,
     SWARM_BRIDGE_CODEX=MOCK_CODEX,
     SWARM_BRIDGE_NO_BROWSER="1",
+    SWARM_BRIDGE_NO_PATH="1",  # update 会运行 install；测试不改用户 PATH（Windows 上是真实注册表）
     PATH=FAKE + os.pathsep + os.environ.get("PATH", ""),
 )
 ENV.pop("ANTIGRAVITY_AGENTAPI_EXE", None)

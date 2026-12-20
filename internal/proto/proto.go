@@ -73,12 +73,12 @@ type Request struct {
 	Lang      string `json:"lang,omitempty"`    // 调用方期望的语言（en | zh）
 
 	// Cross-agent session spawn fields
-	Agent    string `json:"agent,omitempty"`
-	Dir      string `json:"dir,omitempty"`
-	Title    string `json:"title,omitempty"`
-	SpawnID  string `json:"spawnId,omitempty"`
-	SpawnOK  bool   `json:"spawnOk,omitempty"`
-	ByUser   bool   `json:"byUser,omitempty"` // 直接由用户从 CLI 发起
+	Agent   string `json:"agent,omitempty"`
+	Dir     string `json:"dir,omitempty"`
+	Title   string `json:"title,omitempty"`
+	SpawnID string `json:"spawnId,omitempty"`
+	SpawnOK bool   `json:"spawnOk,omitempty"`
+	ByUser  bool   `json:"byUser,omitempty"` // 直接由用户从 CLI 发起
 }
 
 type Response struct {

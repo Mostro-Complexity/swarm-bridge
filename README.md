@@ -40,7 +40,7 @@ irm https://raw.githubusercontent.com/Mostro-Complexity/swarm-bridge/main/script
 curl -fsSL https://raw.githubusercontent.com/Mostro-Complexity/swarm-bridge/main/scripts/install.sh | bash
 ```
 
-> Want to preview what will change first? Pass `-DryRun` (PowerShell) or `-s -- --dry-run` (bash). Existing configs are always backed up to `~/.swarm-bridge/backups/`, and `swarm-bridge uninstall` removes everything cleanly.
+> Want to preview what will change first? Pass `-DryRun` (PowerShell) or `-s -- --dry-run` (bash). Existing configs are always backed up to `~/.swarm-bridge/backups/`, and `swarm-bridge uninstall` removes everything cleanly. The installer also puts `swarm-bridge` on your PATH, so you can run it directly afterwards (Windows: immediately, in the same PowerShell; Linux/WSL: in a new terminal if it isn't already on PATH).
 
 ### 3 Quick Steps After Installing
 
@@ -79,24 +79,24 @@ curl -fsSL https://raw.githubusercontent.com/Mostro-Complexity/swarm-bridge/main
 
 ```bash
 # Open the browser dashboard (EN / 中文 switchable)
-~/.swarm-bridge/bin/swarm-bridge panel
+swarm-bridge panel
 
 # See who is editing what right now
-~/.swarm-bridge/bin/swarm-bridge status
+swarm-bridge status
 
 # Pause or resume everything
-~/.swarm-bridge/bin/swarm-bridge pause
-~/.swarm-bridge/bin/swarm-bridge resume
+swarm-bridge pause
+swarm-bridge resume
 
 # Switch CLI language anytime (auto-detects your OS by default)
-~/.swarm-bridge/bin/swarm-bridge lang en   # or zh / auto
+swarm-bridge lang en   # or zh / auto
 
 # Check for or install updates (always verifies SHA-256)
-~/.swarm-bridge/bin/swarm-bridge update --check
-~/.swarm-bridge/bin/swarm-bridge update
+swarm-bridge update --check
+swarm-bridge update
 ```
 
-*(On Windows PowerShell, use `%USERPROFILE%\.swarm-bridge\bin\swarm-bridge.exe`.)*
+*(The installer puts `swarm-bridge` on your PATH: on Windows it works right away in the same PowerShell window; on Linux/WSL open a new terminal if it isn't found yet. Opted out with `--no-path`? Use `~/.swarm-bridge/bin/swarm-bridge` instead.)*
 
 ---
 

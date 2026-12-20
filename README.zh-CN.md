@@ -40,7 +40,7 @@ irm https://raw.githubusercontent.com/Mostro-Complexity/swarm-bridge/main/script
 curl -fsSL https://raw.githubusercontent.com/Mostro-Complexity/swarm-bridge/main/scripts/install.sh | bash
 ```
 
-> 想先看会改哪些配置？加 `-DryRun`（PowerShell）或 `-s -- --dry-run`（bash）。改写前原文件自动备份在 `~/.swarm-bridge/backups/`，随时可用 `swarm-bridge uninstall` 干净卸载。
+> 想先看会改哪些配置？加 `-DryRun`（PowerShell）或 `-s -- --dry-run`（bash）。改写前原文件自动备份在 `~/.swarm-bridge/backups/`，随时可用 `swarm-bridge uninstall` 干净卸载。安装程序还会把 `swarm-bridge` 加进 PATH，装完直接敲命令就行（Windows：同一个 PowerShell 里立即可用；Linux/WSL：原先不在 PATH 里的话，开一个新终端即可）。
 
 ### 装完后的 3 步小检查
 
@@ -79,24 +79,24 @@ curl -fsSL https://raw.githubusercontent.com/Mostro-Complexity/swarm-bridge/main
 
 ```bash
 # 打开本地监控网页（支持 中文 / EN 实时切换）
-~/.swarm-bridge/bin/swarm-bridge panel
+swarm-bridge panel
 
 # 看看现在谁在改什么文件
-~/.swarm-bridge/bin/swarm-bridge status
+swarm-bridge status
 
 # 随时全部暂停 / 恢复
-~/.swarm-bridge/bin/swarm-bridge pause
-~/.swarm-bridge/bin/swarm-bridge resume
+swarm-bridge pause
+swarm-bridge resume
 
 # 切换命令行语言（默认自动跟随系统）
-~/.swarm-bridge/bin/swarm-bridge lang zh   # 或 en / auto
+swarm-bridge lang zh   # 或 en / auto
 
 # 检查或一键升级（强制校验 SHA-256，绝不后台静默联网）
-~/.swarm-bridge/bin/swarm-bridge update --check
-~/.swarm-bridge/bin/swarm-bridge update
+swarm-bridge update --check
+swarm-bridge update
 ```
 
-*（Windows PowerShell 中将路径替换为 `%USERPROFILE%\.swarm-bridge\bin\swarm-bridge.exe`。）*
+*（安装程序会把 `swarm-bridge` 加进 PATH：Windows 上在同一个 PowerShell 窗口里就能直接用；Linux/WSL 上如果还找不到，打开一个新终端即可。安装时加了 `--no-path` 的话，请用 `~/.swarm-bridge/bin/swarm-bridge`。）*
 
 ---
 

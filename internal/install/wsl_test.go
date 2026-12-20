@@ -18,3 +18,13 @@ func TestAgentsPassedToDistro(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+func TestNoPathPassedToDistro(t *testing.T) {
+	got := strings.Join(distroArgs("install", "Ubuntu", "", distroExtra(options{noPath: true})...), " ")
+	if !strings.HasSuffix(got, "install --distro Ubuntu --no-path") {
+		t.Fatal(got)
+	}
+	if len(distroExtra(options{})) != 0 {
+		t.Fatal("默认不传 --no-path")
+	}
+}
