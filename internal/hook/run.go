@@ -122,7 +122,7 @@ func Run(agent string, data []byte) (out []byte) {
 		}
 	}
 	if in.Prompt != "" && in.Kind == proto.Prompt {
-		if r.event.Injected = strings.Contains(in.Prompt, hub.Marker+"消息 msg-"); !r.event.Injected {
+		if r.event.Injected = strings.Contains(in.Prompt, hub.Marker+"消息 msg-") || strings.Contains(in.Prompt, hub.Marker+"message msg-") || strings.Contains(in.Prompt, hub.Marker+"task spawn-") || strings.Contains(in.Prompt, hub.Marker+"任务 spawn-"); !r.event.Injected {
 			r.event.Title = Title(in.Prompt)
 		}
 	}

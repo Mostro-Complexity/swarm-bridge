@@ -38,22 +38,23 @@
 - **文件冲突拦截**：两个会话改同一个文件时，后改的一方会在 `PreToolUse` 被拦下，并看到占用方是谁、正在做什么。被拦下的 agent 可调用 `swarm_wait` 等对方改完自动恢复，或调用 `swarm_override` 写明理由放行一次（理由会记录并通知占用方）。
 - **Git 操作保护**：当仓库里存在其他会话尚未提交的改动时，自动拦下 `git add -A`、`git stash`、`git reset --hard`、`git checkout --`、切分支等广谱操作；按文件名提交自己改动的安全操作照常放行。
 - **跨 agent 异步消息与空闲唤醒**：agent 可通过 `swarm_status` 查看到其他会话，用 `swarm_send` / `swarm_reply` 异步通信；对方正忙时不打断，对方空闲时自动唤醒。
+- **按需为其他 agent 新开会话（默认关闭）**：对指定项目目录手动运行 `swarm-bridge allow-spawn <目录>` 后，agent 可调用 `swarm_spawn` 启动新的 **Claude Code**、**Codex** 或 **Antigravity** 会话（内置防提示词注入分隔、递归跳数上限与每小时限流）。
 - **按需读取对话记录（默认关闭）**：仅当你对某个项目目录手动运行 `swarm-bridge share <目录>` 后，其他 agent 才能通过 `swarm_read` 读取该项目中另一个会话最近的对话。
-- **本地 Web 面板**：运行 `swarm-bridge panel` 打开仅监听 `127.0.0.1` 的带口令面板，查看当前会话、消息内容、拦截/放行记录，支持一键暂停与恢复。
+- **全量中英文界面（EN / 中文）**：CLI、Hook 提示、中枢状态、MCP 工具与本地 Web 面板均支持自动跟随系统/浏览器语言，也可通过 `swarm-bridge lang [en|zh|auto]`、`SWARM_BRIDGE_LANG` 或面板右上角按钮随时切换。
+- **一键校验安装与内置自更新**：提供 `install.ps1` / `install.sh` 一键脚本及 `swarm-bridge update` 命令（强制校验 `SHA256SUMS.txt`，绝不后台静默联网）。
 - **纯本地、无云端、失败放行**：每台电脑仅一个按需启动的中枢进程，空闲 10 分钟自动退出；若中枢未响应，Hook 一律放行，绝不卡死正常开发。
 
 ---
 
-## 当前功能状态（v0.2.0）
+## 当前功能状态（v0.3.0）
 
 > [!IMPORTANT]
-> **v0.2.0 真实状态说明：**
-> - **已完成并测试通过**：安装/卸载（改配置前自动备份）、会话状态感知、文件冲突拦截、Git 操作保护、跨 agent 异步消息、按需读对话、本地 Web 面板（已在真实浏览器中验证渲染与暂停/恢复功能）；全部单元测试与端到端脚本通过。
-> - **唤醒空闲会话**：
->   - **Claude 桌面端与 Codex 桌面端**：已在 WSL 会话里实测通过。
->   - **Antigravity**：通过需用户手动启用的后台进程（sidecar 调用 `agentapi send-message`）实现，**目前仅用假命令测试通过，尚未在真机 Antigravity 上端到端确认**。
-> - **尚未实机验收**：Windows 原生会话、Linux 桌面端应用。
-> - **尚未实现**：为其他 agent 自动新开会话（规划在后续版本）。
+> **v0.3.0 真实状态说明：**
+> - **已完成并在双平台 CI 验证（Ubuntu Linux + 原生 Windows `windows-latest`）**：安装/卸载（改配置前自动备份）、会话状态感知、文件冲突拦截、Git 操作保护、跨 agent 异步消息、按需读对话、按需新开会话（`swarm_spawn` 经假命令/假 sidecar 测通）、全量中英文 i18n、`swarm-bridge update` 校验升级、本地双语 Web 面板（已在真实浏览器中验证）。
+> - **唤醒与新开会话**：
+>   - **Claude 桌面端与 Codex 桌面端**：空闲唤醒已在 WSL 会话实测通过；`swarm_spawn` 已在 CI 中通过假命令全链路测试。
+>   - **Antigravity**：空闲唤醒（`send-message`）与新开对话（`new-conversation`）均由手动启用的后台进程（sidecar）代管，**目前仅用假 `agentapi` 命令测试通过，尚未在真机 Antigravity 上端到端确认**。
+> - **待真机桌面端验收**：Windows 原生桌面端与 Linux 桌面端 GUI 应用（Windows 原生二进制/中枢/Hook/MCP/新开会话/更新全链路 E2E 已在 `windows-latest` CI 通过）。可在本机运行 `python3 -I scripts/verify_host.py` 在临时目录里一键安全执行所有本机依赖型验证。
 
 ---
 
@@ -87,38 +88,38 @@
 
 ## 安装与配置
 
-### 方式一：下载预编译发布包（推荐）
+### 方式一：一键校验安装脚本（推荐）
 
-前往 [GitHub Releases](https://github.com/Mostro-Complexity/swarm-bridge/releases) 下载对应平台的发布文件与 `SHA256SUMS.txt`（当前支持 `x86-64` / `amd64`）。
+脚本会从 [GitHub Releases](https://github.com/Mostro-Complexity/swarm-bridge/releases) 下载最新正式版与 `SHA256SUMS.txt`，强制校验 SHA-256 后再运行安装（当前支持 `x86-64` / `amd64`）。
 
 #### Windows（自动同时配置 Windows 与所有 WSL 2 发行版）
 
-Windows 版可执行文件内嵌了 Linux 版程序，安装时会自动分发到检测到的 WSL 2 发行版并配好跨系统管道。
-
 ```powershell
-# 可选：核对 SHA-256 校验和
-Get-FileHash .\swarm-bridge-windows-amd64.exe -Algorithm SHA256
-
-# 预览将要改动哪些配置文件（不实际写入）
-.\swarm-bridge-windows-amd64.exe install --dry-run
-
-# 安装或升级
-.\swarm-bridge-windows-amd64.exe install
+# 一键下载校验并安装/升级（自动配置 Windows 及检测到的所有 WSL 2 发行版）
+irm https://raw.githubusercontent.com/Mostro-Complexity/swarm-bridge/main/scripts/install.ps1 | iex
 ```
 
 #### 纯 Linux（x86-64）
 
 ```bash
-curl -fLO https://github.com/Mostro-Complexity/swarm-bridge/releases/latest/download/swarm-bridge-linux-amd64
-curl -fLO https://github.com/Mostro-Complexity/swarm-bridge/releases/latest/download/SHA256SUMS.txt
-sha256sum --ignore-missing -c SHA256SUMS.txt
-
-chmod +x swarm-bridge-linux-amd64
-./swarm-bridge-linux-amd64 install --dry-run
-./swarm-bridge-linux-amd64 install
+# 如需先预览改写清单，在末尾加 `-s -- --dry-run`
+curl -fsSL https://raw.githubusercontent.com/Mostro-Complexity/swarm-bridge/main/scripts/install.sh | bash
 ```
 
-### 方式二：从源码构建（Go 1.24+，无第三方依赖）
+### 方式二：手动从 GitHub Releases 下载
+
+前往 [GitHub Releases](https://github.com/Mostro-Complexity/swarm-bridge/releases) 下载 `swarm-bridge-windows-amd64.exe`（内嵌 Linux 版用于 WSL 2）或 `swarm-bridge-linux-amd64` 以及 `SHA256SUMS.txt`，核对哈希后运行 `install --dry-run` / `install`。
+
+### 后续一键升级
+
+安装 `v0.3.0+` 后，可随时主动检查或升级（绝不后台静默联网，升级前强制校验 SHA-256）：
+
+```bash
+~/.swarm-bridge/bin/swarm-bridge update --check   # 仅检查新版本
+~/.swarm-bridge/bin/swarm-bridge update           # 下载、校验 SHA-256 并自动升级
+```
+
+### 方式三：从源码构建（Go 1.24+，无第三方依赖）
 
 ```bash
 git clone https://github.com/Mostro-Complexity/swarm-bridge.git
@@ -151,23 +152,27 @@ go install github.com/Mostro-Complexity/swarm-bridge/cmd/swarm-bridge@latest
 
 | 命令 | 作用 |
 | --- | --- |
-| `status` | 查看活跃会话、文件占用、最近拦截与放行理由、消息摘要（不含正文）及 Hook 状态 |
-| `panel` | 打开本地 Web 面板（查看会话、消息正文、记录，支持暂停与恢复） |
+| `status` | 查看活跃会话、文件占用、最近拦截与放行理由、消息与新开会话摘要（不含正文）及 Hook 状态 |
+| `panel` | 打开中英文双语本地 Web 面板（查看会话、消息正文、新开会话与记录，支持暂停/恢复与语言切换） |
 | `share <目录>` / `unshare <目录>` | 允许或取消其他 agent 读取该目录内会话的近期对话（默认不允许） |
+| `allow-spawn <目录>` / `disallow-spawn <目录>` | 允许或取消其他 agent 在该目录新开会话（默认不允许） |
+| `spawn <agent> <目录> <任务>` | 由用户直接发起，在指定目录启动 `claude` / `codex` / `antigravity` 新会话 |
 | `wake <1-24\|off>` | 设置空闲多久（小时）以内的会话会被唤醒，或关闭唤醒（默认 `4` 小时） |
-| `pause` / `resume` | 全局暂停或恢复所有拦截与消息投递 |
+| `lang [en\|zh\|auto]` | 查看或设置 CLI/中枢显示语言（也可用 `SWARM_BRIDGE_LANG=en\|zh` 临时覆盖） |
+| `pause` / `resume` | 全局暂停或恢复所有拦截、消息投递与新开会话 |
 | `exclude <目录>` / `include <目录>` | 让某个目录不参与协同保护，或重新纳入 |
 | `ttl [分钟]` | 查看或设置文件占用无新修改后的自动释放时长（默认 `10` 分钟） |
-| `doctor` | 自检配置完整性、中枢状态、Codex Hook 信任状态与 Antigravity 后台进程开关 |
+| `doctor` | 自检配置完整性、中枢状态、Codex Hook 信任状态与 Antigravity 后台进程（加 `--check-update` 可查新版本） |
+| `update` | 主动检查更新并校验 SHA-256 自动升级（支持 `--check`、`--dry-run`、`--prerelease`、`--version`、`--force`） |
 | `install` / `uninstall` | 安装、修复、升级或卸载（支持 `--dry-run`、`--no-wsl`、`--agents claude,codex,antigravity`） |
 | `stop` | 停止后台中枢进程 |
-| `version` | 查看当前程序版本号 |
+| `version` | 查看当前程序版本号（别名：`-v`、`--version`） |
 
 ---
 
 ## Agent 可用的 MCP 工具
 
-Swarm Bridge 会为各家 agent 注册一个轻量级 stdio MCP 服务器（`swarm`），提供 7 个工具：
+Swarm Bridge 会为各家 agent 注册一个轻量级 stdio MCP 服务器（`swarm`），提供 8 个工具：
 
 | 工具名 | 说明 |
 | --- | --- |
@@ -175,6 +180,7 @@ Swarm Bridge 会为各家 agent 注册一个轻量级 stdio MCP 服务器（`swa
 | `swarm_send` | 给另一个会话发异步消息（`me`、`to`、`text`，可选 `want_reply`） |
 | `swarm_reply` | 回复收到的消息（`me`、`id`、`text`） |
 | `swarm_read` | 读取另一个会话最近的对话（仅对已执行 `share <目录>` 的项目生效） |
+| `swarm_spawn` | 为另一家 agent（`claude`、`codex`、`antigravity`）新开会话（仅对已执行 `allow-spawn <目录>` 的项目生效） |
 | `swarm_wait` | 等待被拦下的文件释放（传 `ticket`），或原地等待某条消息的回复（传 `msg-...`） |
 | `swarm_override` | 修改或 Git 操作被拦下但确实必须继续时，写明 `reason` 获取一次放行（记录并通知占用方） |
 | `swarm_goal` | 用一句话写下当前会话目标，便于其他 agent 了解你在做什么 |
@@ -202,12 +208,12 @@ Swarm Bridge 会为各家 agent 注册一个轻量级 stdio MCP 服务器（`swa
 
 ## 隐私与数据边界
 
-Swarm Bridge **没有云端服务器，不上报任何遥测数据**，状态与配置备份均仅存于本机 `~/.swarm-bridge/`。
+Swarm Bridge **没有云端服务器，不上报任何遥测数据，也不会在后台静默联网**，状态与配置备份均仅存于本机 `~/.swarm-bridge/`。唯一会访问外网的只有你主动运行的 `swarm-bridge update`（或 `doctor --check-update`），用于查询 GitHub Releases 并强制校验 `SHA256SUMS.txt`。
 
 但因为工具本身用于跨 agent 协作，以下信息会在本地传递到另一家 agent 的上下文中，并随之发送给**对方所使用的模型服务商**：
 - 会话目标（取自你最近一条提示的第一行，或由 `swarm_goal` 设置）
 - 正在修改的文件路径
-- 你或 agent 之间发送的消息正文
+- 你或 agent 之间发送的消息正文，以及已开启 `allow-spawn <目录>` 后的新开会话任务提示（默认关闭）
 - 仅针对你手动执行过 `swarm-bridge share <目录>` 的项目，其近期对话内容
 
 对于不希望暴露给其他 agent 的敏感目录，可使用 `swarm-bridge exclude <目录>` 彻底排除。
@@ -247,13 +253,12 @@ python3 -I scripts/e2e_msg.py "$L"
 
 | 测试脚本 | 覆盖范围 | 是否在 GitHub CI 中运行 |
 | --- | --- | --- |
-| `go test` / `go vet` | 全包单元测试与静态检查（Ubuntu + Windows） | 是 |
-| `scripts/e2e.py` | 三家 Hook 协议、文件/Git 拦截、MCP 工具、中枢异常放行 | 是 |
-| `scripts/e2e_msg.py` | 异步消息、唤醒监听、Antigravity 后台进程、读对话、本地面板 | 是 |
-| `scripts/e2e_install.py` | 安装、重复安装、运行中热升级、自检、卸载 | 是（模拟主目录）/ 本机（`--windows`） |
-| `scripts/e2e_wsl.py` | 真实 WSL 2 → Windows 进程管道与跨系统路径映射 | 仅本机（需 Windows + WSL 2） |
-| `scripts/e2e_claude.py` | 使用真实 `claude` 与本地假模型服务验证唤醒 | 仅本机（需本地 `claude`） |
-| `scripts/e2e_codex.py` | 使用真实 `codex app-server` 与本地假模型服务验证唤醒 | 仅本机（需本地 `codex`） |
+| `go test` / `go vet` | 全包单元测试与静态检查（Ubuntu + Windows） | 是（Ubuntu + Windows） |
+| `scripts/e2e.py` | 三家 Hook 协议、文件/Git 拦截、MCP 工具、中枢异常放行 | 是（Ubuntu + Windows） |
+| `scripts/e2e_msg.py` | 异步消息、唤醒监听、Antigravity 后台进程、读对话、本地面板 | 是（Ubuntu） |
+| `scripts/e2e_v3.py` | 英文 i18n、`lang`、`swarm_spawn`、双语面板、`update` 校验升级 | 是（Ubuntu + Windows） |
+| `scripts/e2e_install.py` | 安装、重复安装、运行中热升级、自检、卸载 | 是（Ubuntu 模拟主目录）/ 本机（`--windows`） |
+| `scripts/verify_host.py` | 一键安全运行本机依赖测试（`e2e_wsl.py`、`e2e_claude.py`、`e2e_codex.py`、Windows 安装副本） | 仅本机 |
 
 ### 版本号规则与自动发版
 

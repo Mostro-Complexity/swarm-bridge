@@ -1,65 +1,153 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Swarm Bridge</title>
 <style>
 :root{color-scheme:light dark;--line:color-mix(in srgb,CanvasText 15%,Canvas);--dim:color-mix(in srgb,CanvasText 60%,Canvas)}
 body{font:14px/1.5 system-ui,sans-serif;margin:0 auto;max-width:900px;padding:16px;background:Canvas;color:CanvasText}
-header{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+header{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 h1{font-size:18px;margin:0;flex:1}
 h2{font-size:15px;margin:24px 0 8px}
-button{font:inherit;padding:4px 14px;cursor:pointer}
+button{font:inherit;padding:4px 12px;cursor:pointer;border:1px solid var(--line);border-radius:6px;background:transparent;color:inherit}
 .item{border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:8px 0;overflow-wrap:anywhere}
 .dim{color:var(--dim)}
 .text{white-space:pre-wrap;margin-top:4px}
+.hidden{display:none}
 #warn{color:#c33;font-weight:600}
 </style>
-<header><h1>Swarm Bridge</h1><span id="warn"></span><button id="toggle" disabled>暂停</button></header>
-<h2>会话</h2><div id="sessions"></div>
-<h2>消息</h2><div id="messages"></div>
-<h2>记录</h2><div id="history"></div>
+<header>
+  <h1>Swarm Bridge</h1>
+  <span id="warn"></span>
+  <button id="langBtn" type="button">中文</button>
+  <button id="toggle" type="button" disabled>Pause</button>
+</header>
+<h2 id="hSessions">Sessions</h2><div id="sessions"></div>
+<h2 id="hMessages">Messages</h2><div id="messages"></div>
+<div id="spawnsWrap" class="hidden"><h2 id="hSpawns">Spawned Sessions</h2><div id="spawns"></div></div>
+<h2 id="hHistory">History</h2><div id="history"></div>
 <script>
 const token = location.hash.slice(1), $ = id => document.getElementById(id);
-let paused = false;
+const UI = {
+  en: {
+    sessions: "Sessions", messages: "Messages", spawns: "Spawned Sessions", history: "History",
+    none: "None", pause: "Pause", resume: "Resume", langBtn: "中文",
+    pausedWarn: "Guards, messaging, and spawning are paused",
+    disconnected: "Cannot reach Hub. Re-run swarm-bridge panel to reopen.",
+    branch: b => ` (branch ${b})`, goal: g => "Goal: " + g, editing: f => "Editing: " + f,
+    note: n => " (" + n + ")", why: w => " · reason: " + w,
+    state: {running: "running", waiting: "waiting on user", idle: "idle", ended: "ended", inactive: "inactive"},
+    status: {queued: "queued", handed: "queued (waking)", delivered: "delivered", replied: "replied", expired: "expired"},
+    spawnStatus: {queued: "queued", launched: "launched", failed: "failed"},
+    kind: {block: "blocked", "拦下": "blocked", override: "override", "放行": "override", shell_edit: "shell edit", "命令行改动": "shell edit", send: "message", "发消息": "message", wake_failed: "wake failed", "唤醒失败": "wake failed", limit: "rate limit", "达到上限": "rate limit", read: "read transcript", "读对话": "read transcript", spawn: "spawn", "开新会话": "spawn", spawn_failed: "spawn failed", "开新会话失败": "spawn failed", pause: "pause", resume: "resume", share: "share", unshare: "unshare", allow_spawn: "allow-spawn", disallow_spawn: "disallow-spawn"},
+    ago: s => s < 60 ? "just now" : s < 3600 ? Math.floor(s/60) + "m ago" : s < 172800 ? Math.floor(s/3600) + "h ago" : Math.floor(s/86400) + "d ago"
+  },
+  zh: {
+    sessions: "会话", messages: "消息", spawns: "新开会话", history: "记录",
+    none: "无", pause: "暂停", resume: "恢复", langBtn: "EN",
+    pausedWarn: "拦截、消息和新开会话已暂停",
+    disconnected: "连不上中枢。重新运行 swarm-bridge panel 打开。",
+    branch: b => `（分支 ${b}）`, goal: g => "目标 " + g, editing: f => "正在改 " + f,
+    note: n => "（" + n + "）", why: w => " · 理由：" + w,
+    state: {running: "运行中", waiting: "等待用户", idle: "空闲", ended: "已结束", inactive: "无活动"},
+    status: {queued: "已排队", handed: "已排队（正在唤醒）", delivered: "已送达", replied: "已回复", expired: "已过期"},
+    spawnStatus: {queued: "等待启动", launched: "已启动", failed: "启动失败"},
+    kind: {block: "拦下", "拦下": "拦下", override: "放行", "放行": "放行", shell_edit: "命令行改动", "命令行改动": "命令行改动", send: "发消息", "发消息": "发消息", wake_failed: "唤醒失败", "唤醒失败": "唤醒失败", limit: "达到上限", "达到上限": "达到上限", read: "读对话", "读对话": "读对话", spawn: "开新会话", "开新会话": "开新会话", spawn_failed: "开新会话失败", "开新会话失败": "开新会话失败", pause: "暂停", resume: "恢复", share: "允许读对话", unshare: "取消读对话", allow_spawn: "允许新开会话", disallow_spawn: "禁止新开会话"},
+    ago: s => s < 60 ? "刚刚" : s < 3600 ? Math.floor(s/60) + " 分钟前" : s < 172800 ? Math.floor(s/3600) + " 小时前" : Math.floor(s/86400) + " 天前"
+  }
+};
+let lang = localStorage.getItem("swarm-bridge-lang") || ((navigator.language || "").toLowerCase().startsWith("zh") ? "zh" : "en");
+if (lang !== "zh" && lang !== "en") lang = "en";
+let paused = false, lastData = null;
+
+function applyLabels() {
+  const L = UI[lang];
+  document.documentElement.lang = lang === "zh" ? "zh-CN" : "en";
+  $("hSessions").textContent = L.sessions;
+  $("hMessages").textContent = L.messages;
+  $("hSpawns").textContent = L.spawns;
+  $("hHistory").textContent = L.history;
+  $("langBtn").textContent = L.langBtn;
+  $("toggle").textContent = paused ? L.resume : L.pause;
+}
+
 async function rpc(op) {
-  const r = await fetch("/panel/rpc", {method: "POST", headers: {Authorization: "Bearer " + token}, body: JSON.stringify({op})});
+  const r = await fetch("/panel/rpc", {method: "POST", headers: {Authorization: "Bearer " + token}, body: JSON.stringify({op, lang})});
   if (!r.ok) throw new Error(r.status);
   return r.json();
 }
-// 页面上的内容来自各 agent，一律按纯文本插入。
+
+// All peer-provided content is inserted strictly via textContent.
 function el(cls, text) { const e = document.createElement("div"); e.className = cls; e.textContent = text; return e; }
 function fill(id, list, make) {
-  $(id).replaceChildren(...(list && list.length ? list.map(make) : [el("dim", "无")]));
+  const L = UI[lang];
+  $(id).replaceChildren(...(list && list.length ? list.map(make) : [el("dim", L.none)]));
 }
 function item(...rows) {
   const box = el("item", "");
   for (const [text, cls] of rows) if (text) box.append(el(cls || "", text));
   return box;
 }
+
+function render(d) {
+  const L = UI[lang];
+  paused = d.Paused;
+  applyLabels();
+  $("toggle").disabled = false;
+  $("warn").textContent = paused ? L.pausedWarn : "";
+  fill("sessions", d.Sessions, s => {
+    const st = (s.StateCode && L.state[s.StateCode]) || s.State;
+    const seen = typeof s.AgeSecs === "number" ? L.ago(s.AgeSecs) : s.Seen;
+    return item(
+      [`${s.Agent} ${s.Code} · ${s.Env} · ${st} · ${seen}`],
+      [s.Cwd && s.Cwd + (s.Branch ? L.branch(s.Branch) : ""), "dim"],
+      [s.Goal && L.goal(s.Goal)],
+      [s.Files && s.Files.length && L.editing(s.Files.join(", ")), "dim"]);
+  });
+  fill("messages", d.Messages, m => {
+    const st = (m.StatusCode && L.status[m.StatusCode]) || m.Status;
+    return item(
+      [`${m.From} → ${m.To}`],
+      [`${m.At} · ${m.ID} · ${st}${m.Note ? L.note(m.Note) : ""}`, "dim"],
+      [m.Text, "text"]);
+  });
+  if (d.Spawns && d.Spawns.length) {
+    $("spawnsWrap").classList.remove("hidden");
+    fill("spawns", d.Spawns, j => {
+      const st = (j.StatusCode && L.spawnStatus[j.StatusCode]) || j.Status;
+      return item(
+        [`${j.From} → ${j.Agent} (${j.Env})`],
+        [`${j.At} · ${j.ID} · ${st}${j.Note ? L.note(j.Note) : ""}`, "dim"],
+        [j.Dir, "dim"],
+        [j.Title]);
+    });
+  } else {
+    $("spawnsWrap").classList.add("hidden");
+  }
+  fill("history", d.History, h => {
+    const kind = (h.KindCode && L.kind[h.KindCode]) || L.kind[h.Kind] || h.Kind;
+    return item([`${h.At} ${kind} ${h.Who} ${h.What}${h.Why ? L.why(h.Why) : ""}`]);
+  });
+}
+
 async function refresh() {
   try {
-    const d = JSON.parse((await rpc("snapshot")).text);
-    paused = d.Paused;
-    $("toggle").disabled = false;
-    $("toggle").textContent = paused ? "恢复" : "暂停";
-    $("warn").textContent = paused ? "拦截和消息已暂停" : "";
-    fill("sessions", d.Sessions, s => item(
-      [`${s.Agent} ${s.Code} · ${s.Env} · ${s.State} · ${s.Seen}`],
-      [s.Cwd && s.Cwd + (s.Branch ? `（分支 ${s.Branch}）` : ""), "dim"],
-      [s.Goal && "目标 " + s.Goal],
-      [s.Files && "正在改 " + s.Files.join(", "), "dim"]));
-    fill("messages", d.Messages, m => item(
-      [`${m.From} → ${m.To}`],
-      [`${m.At} · ${m.ID} · ${m.Status}${m.Note ? "（" + m.Note + "）" : ""}`, "dim"],
-      [m.Text, "text"]));
-    fill("history", d.History, h => item([`${h.At} ${h.Kind} ${h.Who} ${h.What}${h.Why ? " · 理由：" + h.Why : ""}`]));
+    lastData = JSON.parse((await rpc("snapshot")).text);
+    render(lastData);
   } catch (e) {
     $("toggle").disabled = true;
-    $("warn").textContent = "连不上中枢。重新运行 swarm-bridge panel 打开。";
+    $("warn").textContent = UI[lang].disconnected;
   }
 }
+
+$("langBtn").onclick = () => {
+  lang = lang === "zh" ? "en" : "zh";
+  localStorage.setItem("swarm-bridge-lang", lang);
+  applyLabels();
+  refresh();
+};
 $("toggle").onclick = async () => { await rpc(paused ? "resume" : "pause"); refresh(); };
+applyLabels();
 refresh();
 setInterval(refresh, 3000);
 </script>

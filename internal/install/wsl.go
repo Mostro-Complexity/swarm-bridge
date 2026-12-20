@@ -10,6 +10,8 @@ import (
 	"os/exec"
 	"strings"
 	"time"
+
+	"github.com/Mostro-Complexity/swarm-bridge/internal/i18n"
 )
 
 func wslCmd(ctx context.Context, stdin []byte, args ...string) (string, error) {
@@ -44,19 +46,19 @@ func eachDistro(cmd, winExe, agents string, dry bool, out io.Writer) error {
 	defer cancel()
 	list, err := wslCmd(ctx, nil, "-l", "-v")
 	if err != nil {
-		fmt.Fprintln(out, "没有检测到 WSL，跳过。")
+		fmt.Fprintln(out, i18n.T("WSL not detected, skipping.", "没有检测到 WSL，跳过。"))
 		return nil
 	}
 	var failed []string
 	for _, d := range distros(list) {
-		fmt.Fprintf(out, "\n== WSL 发行版 %s\n", d)
+		fmt.Fprintf(out, i18n.T("\n== WSL distro %s\n", "\n== WSL 发行版 %s\n"), d)
 		if err := oneDistro(ctx, cmd, d, winExe, agents, dry, out); err != nil {
-			fmt.Fprintln(out, "  失败：", err)
+			fmt.Fprintln(out, i18n.T("  failed: ", "  失败："), err)
 			failed = append(failed, d)
 		}
 	}
 	if failed != nil {
-		return errors.New("这些发行版没有处理成功：" + strings.Join(failed, ", "))
+		return errors.New(i18n.T("failed distros: ", "这些发行版没有处理成功：") + strings.Join(failed, ", "))
 	}
 	return nil
 }
@@ -74,14 +76,14 @@ func oneDistro(ctx context.Context, cmd, d, winExe, agents string, dry bool, out
 	args := distroArgs(cmd, d, agents)
 	if cmd == "install" {
 		if dry {
-			fmt.Fprintln(out, "  会安装到 ~/.swarm-bridge，并配置发行版里检测到的 agent")
+			fmt.Fprintln(out, i18n.T("  would install to ~/.swarm-bridge and configure detected agents in this distro", "  会安装到 ~/.swarm-bridge，并配置发行版里检测到的 agent"))
 			return nil
 		}
 		if len(linuxPayload) == 0 {
-			return errors.New("这个安装程序没有内嵌 Linux 版（需要用 scripts/build.sh 构建）")
+			return errors.New(i18n.T("installer has no embedded Linux binary (build with scripts/build.sh)", "这个安装程序没有内嵌 Linux 版（需要用 scripts/build.sh 构建）"))
 		}
 		if o, err := wslCmd(ctx, linuxPayload, "-d", d, "-e", "sh", "-c", pushScript); err != nil {
-			return fmt.Errorf("写入程序失败：%v %s", err, o)
+			return fmt.Errorf(i18n.T("failed to write binary: %v %s", "写入程序失败：%v %s"), err, o)
 		}
 		relay, err := wslCmd(ctx, nil, "-d", d, "-e", "wslpath", "-u", winExe)
 		if err != nil {

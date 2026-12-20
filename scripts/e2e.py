@@ -1,15 +1,19 @@
 #!/usr/bin/env python3
 """端到端测试：在临时目录里用三家的 hook 输入格式调用编译好的程序。用法：python3 -I scripts/e2e.py <可执行文件>"""
 import json, os, re, shutil, signal, subprocess, sys, tempfile, threading, time
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
 
 BIN = os.path.abspath(sys.argv[1])
 TMP = tempfile.mkdtemp(prefix="swarm-e2e-")
 # 用自己的一份程序：并行跑别的测试时，按路径查找和结束进程不会牵连到对方。
-BIN = shutil.copy(BIN, TMP + "/swarm-bridge")
-# 不让测试碰到真的 codex 和 Antigravity 接口
-ENV = dict(os.environ, SWARM_BRIDGE_HOME=TMP + "/state", WSL_DISTRO_NAME="Test", SWARM_BRIDGE_CODEX="/bin/true")
+EXT = ".exe" if os.name == "nt" else ""
+BIN = shutil.copy(BIN, os.path.join(TMP, "swarm-bridge" + EXT))
+# 不让测试碰到真的 codex 和 Antigravity 接口；显式指定 zh 测中文路径（英文由 e2e_v3.py 测）
+ENV = dict(os.environ, SWARM_BRIDGE_HOME=os.path.join(TMP, "state"), WSL_DISTRO_NAME="Test", SWARM_BRIDGE_CODEX="/bin/true", SWARM_BRIDGE_LANG="zh")
 ENV.pop("ANTIGRAVITY_LS_ADDRESS", None)
-REPO = TMP + "/repo"
+REPO = os.path.join(TMP, "repo")
 failures = []
 times = []
 
@@ -22,12 +26,12 @@ def check(name, cond, detail=""):
 
 
 def sh(*a, cwd=REPO):
-    return subprocess.run(a, cwd=cwd, env=ENV, capture_output=True, text=True, check=True).stdout
+    return subprocess.run(a, cwd=cwd, env=ENV, capture_output=True, text=True, encoding="utf-8", errors="replace", check=True).stdout
 
 
 def hook(agent, payload):
     t = time.perf_counter()
-    r = subprocess.run([BIN, "hook", agent], input=json.dumps(payload), env=ENV, capture_output=True, text=True, timeout=10)
+    r = subprocess.run([BIN, "hook", agent], input=json.dumps(payload), env=ENV, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=10)
     times.append((time.perf_counter() - t) * 1000)
     assert r.returncode == 0, r.stderr
     return r.stdout
@@ -66,7 +70,7 @@ def ticket(text):
 
 class MCP:
     def __init__(self):
-        self.p = subprocess.Popen([BIN, "mcp"], env=ENV, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+        self.p = subprocess.Popen([BIN, "mcp"], env=ENV, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, encoding="utf-8", errors="replace")
         self.n = 0
         self.rpc("initialize", {"protocolVersion": "2025-06-18"})
 
@@ -112,7 +116,7 @@ try:
 
     m = MCP()
     names = [t["name"] for t in m.rpc("tools/list", {})["tools"]]
-    check("MCP 提供 7 个工具", len(names) == 7, names)
+    check("MCP 提供 8 个工具（含 swarm_spawn）", len(names) == 8 and "swarm_spawn" in names, names)
     s = m.tool("swarm_status")
     check("状态里看得到三家、目标和正在改的文件", all(x in s for x in ("Claude", "Codex", "Antigravity", "重构登录", "a.txt", "main")), s)
     w = m.tool("swarm_wait", ticket=ticket(d), timeout_seconds=1)
@@ -185,8 +189,11 @@ try:
     check("改动提交后 git stash 放行", git("git stash", 21) == "")
 
     cc("codex", "PermissionRequest", "Bash", {"command": "rm x"}, "w1")
-    is_wsl = os.path.exists("/proc/sys/kernel/osrelease") and "microsoft" in open("/proc/sys/kernel/osrelease").read().lower()
-    env_label = "WSL Test" if is_wsl else "Linux"
+    if os.name == "nt":
+        env_label = "Windows"
+    else:
+        is_wsl = os.path.exists("/proc/sys/kernel/osrelease") and "microsoft" in open("/proc/sys/kernel/osrelease").read().lower()
+        env_label = "WSL Test" if is_wsl else "Linux"
     check("Codex 等待批准时状态显示为等待用户", f"Codex · {env_label} · 等待用户" in sh(BIN, "status"), sh(BIN, "status"))
     check("改占用超时", "25 分钟" in sh(BIN, "ttl", "25") and "25 分钟" in sh(BIN, "ttl"))
 
@@ -203,26 +210,34 @@ try:
     st = sh(BIN, "status")
     check("用户能查到放行理由和 hook 运行时间", "修复编译错误" in st and "hook 最近一次运行" in st, st)
 
+    def kill_pid(pid):
+        if os.name == "nt":
+            subprocess.run(["taskkill", "/F", "/PID", str(pid)], capture_output=True)
+        else:
+            os.kill(pid, signal.SIGKILL)
+
     # 强制杀掉中枢：下一次调用要么重新拉起，要么放行，绝不能报错
     cc("claude", "PreToolUse", "Edit", {"file_path": A}, "c4")
-    pid = json.load(open(TMP + "/state/hub.json"))["pid"]
-    os.kill(pid, signal.SIGKILL)
-    time.sleep(0.1)
+    pid = json.load(open(os.path.join(TMP, "state", "hub.json")))["pid"]
+    kill_pid(pid)
+    time.sleep(0.2)
     out = cc("codex", "PreToolUse", "apply_patch", {"command": patch}, "k1")
     check("中枢被杀后 hook 正常返回，占用记录仍在", deny_text(out) != "", out)
 
-    os.kill(json.load(open(TMP + "/state/hub.json"))["pid"], signal.SIGKILL)
-    shutil.copy(BIN, TMP + "/nohub")
-    os.remove(TMP + "/state/hub.json")
-    os.makedirs(TMP + "/state/hub.json")  # 让中枢无法启动
+    kill_pid(json.load(open(os.path.join(TMP, "state", "hub.json")))["pid"])
+    time.sleep(0.2)
+    shutil.copy(BIN, os.path.join(TMP, "nohub" + EXT))
+    os.remove(os.path.join(TMP, "state", "hub.json"))
+    os.makedirs(os.path.join(TMP, "state", "hub.json"))  # 让中枢无法启动
     t = time.perf_counter()
     out = cc("codex", "PreToolUse", "apply_patch", {"command": patch}, "k2")
     dt = time.perf_counter() - t
     check("中枢起不来时放行，且 1.5 秒内返回", out == "" and dt < 1.5, (out, dt))
-    check("无法解析的输入放行", subprocess.run([BIN, "hook", "claude"], input="not json", env=ENV, capture_output=True, text=True).stdout == "")
+    check("无法解析的输入放行", subprocess.run([BIN, "hook", "claude"], input="not json", env=ENV, capture_output=True, text=True, encoding="utf-8", errors="replace").stdout == "")
 finally:
     subprocess.run([BIN, "stop"], env=ENV, capture_output=True)
-    subprocess.run(["pkill", "-f", "-x", BIN + " hub"], capture_output=True)
+    if os.name != "nt":
+        subprocess.run(["pkill", "-f", "-x", BIN + " hub"], capture_output=True)
     ts = sorted(times)
     if ts:
         print(f"hook 耗时：中位 {ts[len(ts)//2]:.0f} ms，95% {ts[int(len(ts)*.95)-1]:.0f} ms，最大 {ts[-1]:.0f} ms")

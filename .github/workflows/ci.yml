@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'feat/**']
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -38,18 +38,21 @@ jobs:
 
       - name: Build Linux and Windows binaries (-trimpath + version injection)
         run: |
-          VERSION="0.2.0-ci" scripts/build.sh
+          VERSION="0.3.0-ci" scripts/build.sh
           got="$(./dist/swarm-bridge-linux-amd64 version)"
           echo "Injected version: $got"
-          test "$got" = "0.2.0-ci"
+          test "$got" = "0.3.0-ci"
           test -s dist/swarm-bridge-linux-amd64
           test -s dist/swarm-bridge-windows-amd64.exe
 
-      - name: Run core hook, file/git guard & MCP e2e
+      - name: Run core hook, file/git guard & MCP e2e (ZH)
         run: python3 -I scripts/e2e.py dist/swarm-bridge-linux-amd64
 
-      - name: Run messaging, wake & panel e2e
+      - name: Run messaging, wake & panel e2e (ZH)
         run: python3 -I scripts/e2e_msg.py dist/swarm-bridge-linux-amd64
+
+      - name: Run v0.3 e2e (EN i18n, swarm_spawn, update, bilingual panel)
+        run: python3 -I scripts/e2e_v3.py dist/swarm-bridge-linux-amd64
 
       - name: Run install/upgrade/uninstall e2e on synthetic config copy
         run: |
@@ -63,6 +66,12 @@ jobs:
           printf '{"mcpServers":{}}\n' > "$FAKE_HOME/.gemini/config/mcp_config.json"
           python3 -I scripts/e2e_install.py dist/swarm-bridge-linux-amd64 "$FAKE_HOME"
           rm -rf "$FAKE_HOME"
+
+      - name: Syntax-check install.sh and release.sh
+        run: |
+          bash -n scripts/install.sh
+          bash -n scripts/build.sh
+          bash -n scripts/release.sh
 
   windows:
     name: Windows unit tests & smoke check
@@ -87,7 +96,22 @@ jobs:
         run: |
           $env:CGO_ENABLED = "0"
           New-Item -ItemType Directory -Force -Path dist | Out-Null
-          go build -trimpath -ldflags="-s -w -X github.com/Mostro-Complexity/swarm-bridge/internal/config.Version=0.2.0-ci" -o dist\swarm-bridge-windows-amd64.exe .\cmd\swarm-bridge
+          go build -trimpath -ldflags="-s -w -X github.com/Mostro-Complexity/swarm-bridge/internal/config.Version=0.3.0-ci" -o dist\swarm-bridge-windows-amd64.exe .\cmd\swarm-bridge
           $ver = (& .\dist\swarm-bridge-windows-amd64.exe version).Trim()
-          if ($ver -ne "0.2.0-ci") { throw "Unexpected version: $ver" }
+          if ($ver -ne "0.3.0-ci") { throw "Unexpected version: $ver" }
           .\dist\swarm-bridge-windows-amd64.exe install --dry-run --no-wsl
+
+      - name: Run native Windows core e2e (hooks, file/git guard, MCP)
+        shell: pwsh
+        run: python -I scripts/e2e.py dist/swarm-bridge-windows-amd64.exe
+
+      - name: Run native Windows v0.3 e2e (EN i18n, swarm_spawn, update, panel)
+        shell: pwsh
+        run: python -I scripts/e2e_v3.py dist/swarm-bridge-windows-amd64.exe
+
+      - name: Syntax-check install.ps1
+        shell: pwsh
+        run: |
+          $tokens = $null; $errors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile("$PWD\scripts\install.ps1", [ref]$tokens, [ref]$errors) | Out-Null
+          if ($errors.Count -gt 0) { throw ($errors | Out-String) }

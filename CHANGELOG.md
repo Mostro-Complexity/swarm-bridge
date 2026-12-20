@@ -6,6 +6,23 @@ Swarm Bridge uses a 3-part version scheme (`X.Y.Z`):
 - **Stable releases** increment the **second** digit (`0.2.0` → `0.3.0`, with `Z = 0`).
 - **Test / pre-release builds** increment the **third** digit (`0.2.1`, `0.2.2`, … with `Z ≠ 0`).
 
+## [0.3.0] - 2026-12-20
+
+### Added
+- **Full English & Chinese localization (`internal/i18n`)**: CLI usage, status, doctor, installer, hooks, Hub conflict/messaging responses, MCP tool descriptions, and transcript reader now auto-detect OS locale (`en` default for non-Chinese locales) and can be switched anytime via `swarm-bridge lang [en|zh|auto]` or `SWARM_BRIDGE_LANG=en|zh`.
+- **Bilingual local web panel**: `panel.html` now auto-detects browser language with a live `EN / 中文` switcher in the header (persisted in `localStorage`) and displays spawned-session activity alongside live sessions, messages, and history.
+- **Cross-agent session spawning (`swarm_spawn` & CLI `spawn`)**:
+  - Disabled by default; opt in per project directory via `swarm-bridge allow-spawn <dir>` / `disallow-spawn <dir>`.
+  - Supports launching detached **Claude Code** (`claude -p`), **Codex** (`codex exec -C <dir>`), and **Antigravity** (delegated via the opt-in sidecar calling `agentapi new-conversation`) sessions with anti-injection prompt framing (`<<<spawn-...>>>`), recursion depth limits, and hourly rate limits.
+  - Added MCP tool #8 (`swarm_spawn`) and direct user CLI command `swarm-bridge spawn <agent> <dir> <prompt>`.
+- **One-command verified installers & built-in self-updater**:
+  - Added `scripts/install.sh` (Linux x86-64) and `scripts/install.ps1` (Windows + WSL 2), both strictly verifying `SHA256SUMS.txt` before execution.
+  - Added explicit opt-in `swarm-bridge update` (`--check`, `--dry-run`, `--prerelease`, `--version`, `--force`, `--no-wsl`) and `swarm-bridge doctor --check-update` with mandatory SHA-256 verification.
+- **Native Windows CI end-to-end tests & host verification runner**:
+  - Made `scripts/e2e.py` cross-platform and added `scripts/e2e_v3.py`, running natively on both `ubuntu-latest` and `windows-latest` in GitHub Actions CI and Release workflows.
+  - Added `scripts/verify_host.py` to safely run all host-dependent test suites in isolated temporary directories.
+- **Open-source community governance**: Added GitHub Issue/PR templates, `SECURITY.md`, `CONTRIBUTING.md`, Dependabot config, GitHub Discussions, and `main` branch protection.
+
 ## [0.2.0] - 2026-12-20
 
 First public open-source release of Swarm Bridge.

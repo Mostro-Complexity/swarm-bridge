@@ -47,7 +47,7 @@ for d in (CH, WORK):
     os.makedirs(d)
 subprocess.run(["git", "init", "-q", WORK], check=True)
 ENV = {"PATH": "/usr/local/bin:/usr/bin:/bin", "HOME": HOME, "CODEX_HOME": CH, "SWARM_BRIDGE_HOME": STATE,
-       "MOCK_KEY": "dummy-for-local-mock", "WSL_DISTRO_NAME": "Test", "NO_PROXY": "127.0.0.1,localhost", "RUST_LOG": "warn"}
+       "MOCK_KEY": "dummy-for-local-mock", "WSL_DISTRO_NAME": "Test", "NO_PROXY": "127.0.0.1,localhost", "RUST_LOG": "warn", "SWARM_BRIDGE_LANG": "zh"}
 open(CH + "/config.toml", "w").write(f'''model = "gpt-5"
 model_provider = "mock"
 approval_policy = "never"

@@ -9,6 +9,8 @@ import (
 	"reflect"
 	"slices"
 	"strings"
+
+	"github.com/Mostro-Complexity/swarm-bridge/internal/i18n"
 )
 
 type change struct {
@@ -123,7 +125,7 @@ func sameJSON(a, b []byte) bool {
 }
 
 func serverConflict(path string) error {
-	return &warn{path + " 里已经有别的名为 swarm 的 MCP 服务器，没有改动它"}
+	return &warn{path + i18n.T(" already has another MCP server named swarm; left untouched", " 里已经有别的名为 swarm 的 MCP 服务器，没有改动它")}
 }
 
 type warn struct{ msg string }
@@ -192,7 +194,8 @@ func (e env) targets() []target {
 			// 监听进程在后台等消息，有消息时以 2 退出把空闲会话唤醒。
 			map[string]map[string]any{"Stop": {"type": "command", "command": e.bin, "args": []string{"listen", "claude"}, "asyncRewake": true, "timeout": 86400,
 				// 唤醒时界面上显示的一行说明和给模型的开头（默认会写成 Stop hook 反馈）。
-				"rewakeSummary": "Swarm Bridge：收到另一个 agent 的消息", "rewakeMessage": "Swarm Bridge 送来另一个 agent 会话的消息：\n"}}),
+				"rewakeSummary": i18n.T("Swarm Bridge: message from another agent", "Swarm Bridge：收到另一个 agent 的消息"),
+				"rewakeMessage": i18n.T("Swarm Bridge delivered a message from another agent session:\n", "Swarm Bridge 送来另一个 agent 会话的消息：\n")}}),
 		e.mcpJSON(join(".claude.json"), map[string]any{"type": "stdio", "command": e.bin, "args": []string{"mcp"}}),
 	}
 
@@ -239,11 +242,11 @@ func (e env) targets() []target {
 			return nil
 		}),
 		e.mcpJSON(join(".gemini", "config", "mcp_config.json"), map[string]any{"command": e.bin, "args": []string{"mcp"}}),
-		// 唤醒空闲对话用。新的后台进程默认停用，要用户自己在 Antigravity 里打开。
+		// 唤醒空闲对话与新开对话用。新的后台进程默认停用，要用户自己在 Antigravity 里打开。
 		ownJSON(join(".gemini", "config", "sidecars", SidecarName, "sidecar.json"), e.remove, map[string]any{
 			"command": e.bin, "args": []string{"sidecar", "antigravity"}, "restart_policy": "always",
 			"display_name": "Swarm Bridge 唤醒",
-			"description":  "让空闲的对话收到其他 agent 发来的消息。只往已有对话发消息，不新建对话。",
+			"description":  i18n.T("Wake idle Antigravity conversations on peer messages and support opt-in cross-agent session spawning.", "让空闲的对话收到其他 agent 发来的消息，并支持在已授权目录按需新开对话。"),
 		}),
 	}
 	return []target{claude, codex, agy}

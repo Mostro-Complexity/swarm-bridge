@@ -10,7 +10,7 @@ import (
 )
 
 // Version 是程序版本号；正式发布构建时会通过 -ldflags "-X ..." 注入 git 标签版本。
-var Version = "0.2.0"
+var Version = "0.3.0"
 
 type Client struct {
 	Env        string `json:"env"`             // windows | linux | wsl:<发行版>
@@ -18,6 +18,8 @@ type Client struct {
 	DriveMount string `json:"driveMount,omitempty"`
 	// Antigravity 放行时的输出："" 表示什么都不写，"object" 表示写 {}。
 	AntigravityPass string `json:"antigravityPass,omitempty"`
+	// Lang overrides auto-detected display language ("en", "zh", or "" for auto).
+	Lang string `json:"lang,omitempty"`
 }
 
 // Home 是存放程序、状态、日志和客户端配置的目录。

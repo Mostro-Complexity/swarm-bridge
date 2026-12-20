@@ -38,22 +38,23 @@ Running **Claude Code**, **Codex**, and **Antigravity** side by side on the same
 - **File conflict guard**: When two sessions edit the same file, `PreToolUse` blocks the second edit and shows who holds the file and what they are working on. The blocked agent can call `swarm_wait` to resume automatically on release, or `swarm_override` with a logged reason delivered to the holder.
 - **Git operation protection**: When a repository contains uncommitted edits made by another session, broad commands (`git add -A`, `git stash`, `git reset --hard`, `git checkout --`, branch switches, etc.) are blocked, while scoped operations on your own files pass through.
 - **Cross-agent async messaging & idle wake**: Sessions discover peers via `swarm_status`, exchange asynchronous messages with `swarm_send` / `swarm_reply`, and wake idle peers automatically (or queue messages cleanly if busy).
+- **Opt-in cross-agent session spawning**: Explicitly allow a project directory (`swarm-bridge allow-spawn <dir>`) so agents can launch a new **Claude Code**, **Codex**, or **Antigravity** session via `swarm_spawn` (with anti-injection framing, depth/rate limits, and full audit logging). Disabled by default.
 - **Opt-in transcript reading**: With explicit per-directory consent (`swarm-bridge share <dir>`), an agent can inspect another session's recent turns via `swarm_read`. Disabled by default.
-- **Local web panel**: Open a token-protected localhost dashboard (`swarm-bridge panel`) to inspect active sessions, message history, block/override logs, and pause/resume everything in one click.
+- **Bilingual CLI, Hub & Local Web Panel (EN / 中文)**: Auto-detects system/browser language, switchable via `swarm-bridge lang [en|zh|auto]`, `SWARM_BRIDGE_LANG`, or the live `EN / 中文` button in the local web panel (`swarm-bridge panel`).
+- **One-command verified install & self-update**: Install via `install.ps1` / `install.sh` and upgrade anytime with `swarm-bridge update` (strictly verifies `SHA256SUMS.txt`, never phones home in the background).
 - **Zero cloud relay & fail-open**: One local hub per machine on `127.0.0.1`, started on demand and automatically exiting after 10 minutes idle. If the hub is unreachable, hooks fail open so your agents are never stuck.
 
 ---
 
-## Current Status (v0.2.0)
+## Current Status (v0.3.0)
 
 > [!IMPORTANT]
-> **Honest verification status as of `v0.2.0`:**
-> - **Implemented & tested**: Install/uninstall with automatic config backups, session awareness, file conflict guard, Git protection, cross-agent messaging, opt-in transcript reading, and local web panel (verified in browser). Automated unit tests and end-to-end suites pass.
-> - **Idle session wake**:
->   - **Claude Desktop & Codex Desktop**: Verified in WSL sessions.
->   - **Antigravity**: Uses an opt-in background sidecar (`agentapi send-message`); currently **verified with mock commands only** and not yet confirmed end-to-end on a live Antigravity instance.
-> - **Not yet verified end-to-end**: Native Windows agent sessions and Linux desktop apps.
-> - **Not implemented yet**: Spawning a brand-new session for another agent (planned for a future version).
+> **Honest verification status as of `v0.3.0`:**
+> - **Implemented & verified in CI (Ubuntu Linux + native Windows `windows-latest`)**: Install/uninstall with automatic config backups, session awareness, file conflict guard, Git protection, cross-agent messaging, opt-in transcript reading, opt-in session spawning (`swarm_spawn` with mock CLIs/sidecar), English/Chinese i18n, `swarm-bridge update` SHA-256 verification, and local web panel (verified in browser).
+> - **Idle session wake & spawning**:
+>   - **Claude Desktop & Codex Desktop**: Idle wake verified in WSL sessions; `swarm_spawn` verified with mock CLIs in CI.
+>   - **Antigravity**: Idle wake (`send-message`) and spawning (`new-conversation`) use the opt-in background sidecar; currently **verified with mock `agentapi` commands only** and not yet confirmed end-to-end on a live Antigravity instance.
+> - **Pending live desktop GUI verification**: Real desktop GUI apps on native Windows and native Linux desktops (native Windows binary/hub/hook/MCP/spawn/update E2E passes in `windows-latest` CI). Run `python3 -I scripts/verify_host.py` on your machine to run host-dependent checks safely in temporary directories.
 
 ---
 
@@ -87,38 +88,38 @@ Run `swarm-bridge panel` to inspect live sessions, cross-agent messages, block/o
 
 ## Installation
 
-### Option 1: Prebuilt Releases (Recommended)
+### Option 1: One-Command Verified Install (Recommended)
 
-Download the latest release binary and `SHA256SUMS.txt` from the [GitHub Releases](https://github.com/Mostro-Complexity/swarm-bridge/releases) page (currently `x86-64` / `amd64`).
+Both scripts download the latest release binary and `SHA256SUMS.txt` from [GitHub Releases](https://github.com/Mostro-Complexity/swarm-bridge/releases), strictly verify the SHA-256 checksum, and run `install` (currently `x86-64` / `amd64`).
 
 #### Windows (automatically configures Windows + all WSL 2 distros)
 
-The Windows executable embeds the Linux binary, installs it into every detected WSL 2 distro, and configures cross-OS piping automatically.
-
 ```powershell
-# Optional: verify checksum against SHA256SUMS.txt
-Get-FileHash .\swarm-bridge-windows-amd64.exe -Algorithm SHA256
-
-# Preview which agent config files will be modified (changes nothing)
-.\swarm-bridge-windows-amd64.exe install --dry-run
-
-# Install or upgrade
-.\swarm-bridge-windows-amd64.exe install
+# Install or upgrade (auto-configures Windows and detected WSL 2 distros)
+irm https://raw.githubusercontent.com/Mostro-Complexity/swarm-bridge/main/scripts/install.ps1 | iex
 ```
 
 #### Native Linux (x86-64)
 
 ```bash
-curl -fLO https://github.com/Mostro-Complexity/swarm-bridge/releases/latest/download/swarm-bridge-linux-amd64
-curl -fLO https://github.com/Mostro-Complexity/swarm-bridge/releases/latest/download/SHA256SUMS.txt
-sha256sum --ignore-missing -c SHA256SUMS.txt
-
-chmod +x swarm-bridge-linux-amd64
-./swarm-bridge-linux-amd64 install --dry-run
-./swarm-bridge-linux-amd64 install
+# Preview changes first (optional): add `-s -- --dry-run`
+curl -fsSL https://raw.githubusercontent.com/Mostro-Complexity/swarm-bridge/main/scripts/install.sh | bash
 ```
 
-### Option 2: Build from Source (Go 1.24+, zero external dependencies)
+### Option 2: Manual Download from GitHub Releases
+
+Download `swarm-bridge-windows-amd64.exe` (embeds the Linux binary for WSL 2) or `swarm-bridge-linux-amd64` along with `SHA256SUMS.txt` from [GitHub Releases](https://github.com/Mostro-Complexity/swarm-bridge/releases), verify the hash, and run `install --dry-run` / `install`.
+
+### Upgrading Later
+
+Once `v0.3.0+` is installed, check or apply updates anytime (strictly opt-in, verifies `SHA256SUMS.txt`):
+
+```bash
+~/.swarm-bridge/bin/swarm-bridge update --check   # Check only
+~/.swarm-bridge/bin/swarm-bridge update           # Download, verify SHA-256, and upgrade
+```
+
+### Option 3: Build from Source (Go 1.24+, zero external dependencies)
 
 ```bash
 git clone https://github.com/Mostro-Complexity/swarm-bridge.git
@@ -151,23 +152,27 @@ After installation, invoke the binary from `~/.swarm-bridge/bin/swarm-bridge` (L
 
 | Command | Description |
 | --- | --- |
-| `status` | Show active sessions, file locks, recent blocks/overrides, message summaries (without bodies), and hook health |
-| `panel` | Open the token-protected local web panel (`127.0.0.1`) |
+| `status` | Show active sessions, file locks, recent blocks/overrides, message & spawn summaries (without bodies), and hook health |
+| `panel` | Open the bilingual token-protected local web panel (`127.0.0.1`) |
 | `share <dir>` / `unshare <dir>` | Allow or revoke peer agents reading transcripts for sessions in `<dir>` (disabled by default) |
+| `allow-spawn <dir>` / `disallow-spawn <dir>` | Allow or revoke peer agents spawning new sessions in `<dir>` (disabled by default) |
+| `spawn <agent> <dir> <prompt>` | Directly launch a new `claude`, `codex`, or `antigravity` session in `<dir>` |
 | `wake <1-24\|off>` | Configure max idle window (in hours) for waking sessions, or disable waking (`default: 4h`) |
-| `pause` / `resume` | Globally pause or resume all conflict guards and messaging |
+| `lang [en\|zh\|auto]` | View or set CLI/Hub language preference (or override via `SWARM_BRIDGE_LANG`) |
+| `pause` / `resume` | Globally pause or resume all conflict guards, messaging, and spawning |
 | `exclude <dir>` / `include <dir>` | Exclude a directory from Swarm Bridge coordination, or re-include it |
 | `ttl [minutes]` | View or set file-claim inactivity timeout (`default: 10 min`) |
-| `doctor` | Self-check installation, config integrity, hub responsiveness, Codex trust, and Antigravity sidecar state |
+| `doctor` | Self-check installation, config integrity, hub responsiveness, Codex trust, and Antigravity sidecar (`--check-update` to also query latest release) |
+| `update` | Explicitly check for and install verified releases (`--check`, `--dry-run`, `--prerelease`, `--version`, `--force`) |
 | `install` / `uninstall` | Install, repair, upgrade, or cleanly uninstall (`--dry-run`, `--no-wsl`, `--agents claude,codex,antigravity`) |
 | `stop` | Stop the background Hub process |
-| `version` | Print installed binary version |
+| `version` | Print installed binary version (aliases: `-v`, `--version`) |
 
 ---
 
 ## MCP Tools (Available to Agents)
 
-Every configured agent receives a lightweight stdio MCP server (`swarm`) exposing 7 concise tools:
+Every configured agent receives a lightweight stdio MCP server (`swarm`) exposing 8 concise tools:
 
 | Tool | Purpose |
 | --- | --- |
@@ -175,6 +180,7 @@ Every configured agent receives a lightweight stdio MCP server (`swarm`) exposin
 | `swarm_send` | Send an async message to another session (`me`, `to`, `text`, optional `want_reply`) |
 | `swarm_reply` | Reply to a received message (`me`, `id`, `text`) |
 | `swarm_read` | Read recent turns of another session (only works if the user enabled `share <dir>` for that project) |
+| `swarm_spawn` | Start a new session for `claude`, `codex`, or `antigravity` (only works if the user enabled `allow-spawn <dir>`) |
 | `swarm_wait` | Wait for a blocked file to be released (`ticket`), or wait for a reply to a sent message (`msg-...`) |
 | `swarm_override` | Request a one-time pass for a blocked file/Git action with a mandatory `reason` (logged & sent to the holder) |
 | `swarm_goal` | Publish a one-line summary of the session's current objective for peer visibility |
@@ -202,12 +208,12 @@ Sessions identify themselves with a short 4-character session code announced at 
 
 ## Privacy & Data Flow
 
-Swarm Bridge has **no cloud backend, no telemetry, and no external network calls**. State and config backups stay on local disk (`~/.swarm-bridge/`).
+Swarm Bridge has **no cloud backend, no telemetry, and no background network calls**. State and config backups stay on local disk (`~/.swarm-bridge/`). The only external network request is an explicit user-run `swarm-bridge update` (or `doctor --check-update`), which queries GitHub Releases and verifies `SHA256SUMS.txt`.
 
 However, because Swarm Bridge shares coordination metadata *between* your local agents, the following fields may enter another agent's context — and thus be sent to **that agent's model provider**:
 - Session goal (derived from the first line of your latest prompt, or set via `swarm_goal`)
 - Paths of files currently being edited
-- Cross-agent messages (`swarm_send` / `swarm_reply`)
+- Cross-agent messages (`swarm_send` / `swarm_reply`) and opt-in spawned task prompts (`swarm_spawn`, disabled unless `allow-spawn <dir>` is enabled)
 - Recent conversation transcripts **only** for directories where you explicitly ran `swarm-bridge share <dir>`
 
 Use `swarm-bridge exclude <dir>` for directories you never want visible to other agents.
@@ -247,13 +253,12 @@ python3 -I scripts/e2e_msg.py "$L"
 
 | Test Script | Scope | Runs in GitHub CI? |
 | --- | --- | --- |
-| `go test` / `go vet` | Unit tests across all packages (Linux & Windows) | Yes |
-| `scripts/e2e.py` | 3-agent hooks, file/Git conflict guard, MCP tools, fail-open | Yes |
-| `scripts/e2e_msg.py` | Async messaging, wake listeners, Antigravity sidecar, transcripts, panel | Yes |
-| `scripts/e2e_install.py` | Install, idempotent re-install, hot upgrade, doctor, uninstall | Yes (synthetic home) / Local (`--windows`) |
-| `scripts/e2e_wsl.py` | Real WSL 2 → Windows process-pipe relay & path mapping | Local only (requires WSL 2 + Windows) |
-| `scripts/e2e_claude.py` | Wake & delivery with real `claude` CLI against a local mock API | Local only (requires `claude`) |
-| `scripts/e2e_codex.py` | Wake & delivery with real `codex app-server` against a local mock API | Local only (requires `codex`) |
+| `go test` / `go vet` | Unit tests across all packages (Linux & Windows) | Yes (Ubuntu + Windows) |
+| `scripts/e2e.py` | 3-agent hooks, file/Git conflict guard, MCP tools, fail-open | Yes (Ubuntu + Windows) |
+| `scripts/e2e_msg.py` | Async messaging, wake listeners, Antigravity sidecar, transcripts, panel | Yes (Ubuntu) |
+| `scripts/e2e_v3.py` | English i18n, `lang`, `swarm_spawn`, bilingual panel, verified `update` | Yes (Ubuntu + Windows) |
+| `scripts/e2e_install.py` | Install, idempotent re-install, hot upgrade, doctor, uninstall | Yes (Ubuntu synthetic) / Local (`--windows`) |
+| `scripts/verify_host.py` | Runs all applicable host-dependent tests (`e2e_wsl.py`, `e2e_claude.py`, `e2e_codex.py`, `--windows` install) safely in temp dirs | Local host only |
 
 ### Versioning & Automated Releases
 

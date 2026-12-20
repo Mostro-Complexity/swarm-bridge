@@ -1,2 +1,4 @@
 /dist/
 /internal/install/payload/
+__pycache__/
+*.pyc

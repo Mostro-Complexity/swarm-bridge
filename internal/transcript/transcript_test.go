@@ -8,6 +8,7 @@ import (
 )
 
 func TestRead(t *testing.T) {
+	t.Setenv("SWARM_BRIDGE_LANG", "zh")
 	cases := map[string]string{
 		"claude": `{"type":"user","message":{"role":"user","content":"问一"}}
 {"type":"user","isMeta":true,"message":{"content":"隐藏甲"}}
@@ -39,6 +40,10 @@ func TestRead(t *testing.T) {
 		got, err := Read(agent, p)
 		if err != nil || !strings.Contains(got, "[用户] 问一") || !strings.Contains(got, "[agent] 答一") || strings.Contains(got, "隐藏") {
 			t.Errorf("%s：%v\n%s", agent, err, got)
+		}
+		gotEn, err := ReadLang(agent, p, "en")
+		if err != nil || !strings.Contains(gotEn, "[user] 问一") || !strings.Contains(gotEn, "[agent] 答一") || !strings.Contains(gotEn, "reference context") {
+			t.Errorf("%s en：%v\n%s", agent, err, gotEn)
 		}
 		long := strings.Repeat(body, 2000)
 		_ = os.WriteFile(p, []byte(long), 0o600)

@@ -21,7 +21,7 @@ lin_home = tempfile.mkdtemp(prefix="swarm-wsl-")
 distro = os.environ.get("WSL_DISTRO_NAME", "Ubuntu")
 json.dump({"env": "wsl:" + distro, "relay": exe}, open(lin_home + "/client.json", "w"))
 # USERPROFILE 经 WSLENV 传给 Windows 进程，让它用临时目录
-env = dict(os.environ, SWARM_BRIDGE_HOME=lin_home, USERPROFILE=base + "/userhome", WSLENV="USERPROFILE/p", CLAUDE_CODE_ENTRYPOINT="cli")
+env = dict(os.environ, SWARM_BRIDGE_HOME=lin_home, USERPROFILE=base + "/userhome", WSLENV="USERPROFILE/p:SWARM_BRIDGE_LANG", CLAUDE_CODE_ENTRYPOINT="cli", SWARM_BRIDGE_LANG="zh")
 winrepo = subprocess.run(["wslpath", "-w", base + "/repo"], capture_output=True, text=True).stdout.strip()
 failures = []
 
