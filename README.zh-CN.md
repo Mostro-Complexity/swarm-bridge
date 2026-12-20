@@ -69,7 +69,7 @@ curl -fsSL https://raw.githubusercontent.com/Mostro-Complexity/swarm-bridge/main
 - **AI 自己沟通，不用你当传话筒** — AI 之间可以直接异步发消息提问；就算对方已经干完活停下来了，也能自动叫醒它回复。
 - **需要人手？让 AI 直接叫个搭档来（默认关闭）** — 在你明确允许的目录里，一个 AI 可以直接启动新的 Claude、Codex 或 Antigravity 会话帮忙分担任务。
 - **教会 AI 怎么用它** — 安装时给 Claude Code、Codex、Antigravity 各装一个 `swarm-bridge` skill，让它们知道修改被拦下时该怎么做、你说“交给 Codex”时该怎么做，而不是绕开 Swarm Bridge。
-- **一眼看清谁在干嘛，随时一键喊停** — 运行 `swarm-bridge panel` 打开 Fluent 风格本地监控面板，支持浅色/深色主题、侧栏分视图、流畅过渡动效与 **中文 / EN** 实时切换，点一下开关就能暂停全部拦截。
+- **一眼看清谁在干嘛，随时一键喊停** — 运行 `swarm-bridge panel` 打开 Fluent 风格本地监控面板，支持浅色/深色主题、侧栏分视图、流畅过渡动效与 **中文 / EN** 实时切换，点一下开关就能暂停全部拦截。有新版本发布时，面板会提示并给出升级命令。
 - **纯本地、装卸无痛** — 全程跑在你自己电脑上，无云端账号；安装前自动备份原有配置，卸载一键清理；万一后台没在运行也会自动放行，绝不卡死你的开发。
 
 <div align="center">
@@ -92,7 +92,7 @@ swarm-bridge resume
 # 切换命令行语言（默认自动跟随系统）
 swarm-bridge lang zh   # 或 en / auto
 
-# 检查或一键升级（强制校验 SHA-256，绝不后台静默联网）
+# 检查或一键升级（强制校验 SHA-256）
 swarm-bridge update --check
 swarm-bridge update
 ```
@@ -192,7 +192,7 @@ swarm-bridge update
 <details>
 <summary><strong>隐私边界与已知限制</strong></summary>
 
-- **无云端服务器、无遥测、不后台静默联网。** 唯一访问外网的只有你主动执行的 `swarm-bridge update`（或 `doctor --check-update`）。
+- **无云端服务器、无遥测。** 只有两种情况会访问外网：你执行 `swarm-bridge update`（或 `doctor --check-update`）；或者网页面板开着时，最多每天向 GitHub 查询一次最新版本，用来提示升级。查询只带当前版本号，不下载也不安装任何东西，可在面板 **设置 → 版本更新** 里关掉（或设 `SWARM_BRIDGE_NO_UPDATE_CHECK=1`）。
 - 由于需要跨 AI 传递协同信息，会话目标（最近一条提示的第一行）、正在改的文件路径、跨 AI 消息、已开启 `allow-spawn` 的任务提示、以及已开启 `share` 的近期对话会进入接收方 AI 的上下文，并随之发给**对方所使用的模型服务商**。敏感目录请用 `swarm-bridge exclude <目录>` 排除。
 - **已知限制**：
   - 命令行直接改文件（如 `sed -i`、代码生成器）只能事后提醒，无法事前拦截，也不受 Git 保护追踪。

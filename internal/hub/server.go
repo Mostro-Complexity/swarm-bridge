@@ -19,6 +19,7 @@ import (
 	"github.com/Mostro-Complexity/swarm-bridge/internal/panel"
 	"github.com/Mostro-Complexity/swarm-bridge/internal/proto"
 	"github.com/Mostro-Complexity/swarm-bridge/internal/transcript"
+	"github.com/Mostro-Complexity/swarm-bridge/internal/update"
 )
 
 // Info 写在 hub.json 里，客户端靠它找到中枢。
@@ -42,7 +43,8 @@ type server struct {
 	waiting int
 	quit    chan struct{}
 	addr    string
-	panel   string // 面板专用的 token，只能查看、暂停和恢复
+	panel   string // 面板专用的 token，只能查看、暂停和恢复，以及开关和触发版本检查
+	updates *update.Checker
 }
 
 func (h *server) save() {
@@ -408,8 +410,23 @@ func (h *server) servePanel(mux *http.ServeMux) {
 			h.mu.Lock()
 			h.last = time.Now()
 			h.st.SetLang(q.Lang)
-			r.Text = h.st.Snapshot()
+			var notice *update.Notice
+			if h.updates != nil {
+				n := h.updates.Notice(!h.st.NoUpdateCheck)
+				notice = &n
+			}
+			r.Text = h.st.Snapshot(notice)
 			h.mu.Unlock()
+		case "update_auto_on", "update_auto_off":
+			h.mu.Lock()
+			h.last = time.Now()
+			h.st.NoUpdateCheck = q.Op == "update_auto_off"
+			h.save()
+			h.mu.Unlock()
+		case "update_check":
+			if h.updates != nil {
+				h.updates.Refresh()
+			}
 		case "pause", "resume":
 			r = h.handle(proto.Request{Op: q.Op, Lang: q.Lang})
 		default:
@@ -466,6 +483,7 @@ func Serve() error {
 		_ = json.NewEncoder(w).Encode(h.handle(q))
 	})
 	h.addr, h.panel = info.Addr, randID(32)
+	h.updates = update.NewChecker(filepath.Join(home, "update-check.json"))
 	h.servePanel(mux)
 	srv := &http.Server{Handler: mux, ReadHeaderTimeout: 2 * time.Second}
 	go func() {

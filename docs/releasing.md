@@ -65,6 +65,8 @@ git tag -a v0.3.1-rc.1 -m "Pre-release v0.3.1-rc.1"
 git push origin v0.3.1-rc.1
 ```
 
+Installed panels learn about a release through GitHub's "latest release", so only stable `vX.Y.Z` tags are offered as upgrades; suffixed pre-releases are not.
+
 ### 3. Automated GitHub Actions Pipeline
 
 When a tag matching `v[0-9]+.[0-9]+.[0-9]+` (or `v[0-9]+.[0-9]+.[0-9]+-*`) is pushed, `.github/workflows/release.yml` automatically:

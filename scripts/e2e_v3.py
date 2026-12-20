@@ -293,6 +293,27 @@ try:
     snap = json.loads(json.loads(urllib.request.build_opener(urllib.request.ProxyHandler({})).open(req, timeout=5).read().decode())["text"])
     check("Panel snapshot exposes StateCode, StatusCode, and Spawns", len(snap.get("Spawns", [])) >= 3 and snap["Sessions"][0].get("StateCode") in ("running", "idle", "waiting"), snap)
 
+    def panel_rpc(op):
+        r = urllib.request.Request(base + "/panel/rpc", json.dumps({"op": op}).encode(), {"Authorization": "Bearer " + tok})
+        return json.loads(urllib.request.build_opener(urllib.request.ProxyHandler({})).open(r, timeout=5).read())
+
+    def notice(want):
+        u = {}
+        def ready():
+            u.update(json.loads(panel_rpc("snapshot")["text"]).get("Update") or {})
+            return want(u)
+        wait_for(ready)
+        return u
+
+    u = notice(lambda u: u.get("Latest") == "v9.9.0" and not u.get("Busy"))
+    check("Panel offers the newer release", u.get("Newer") is True and u.get("Auto") is True and u.get("URL", "").endswith("/releases/tag/v9.9.0") and "127.0.0.1" not in u.get("URL", ""), u)
+    panel_rpc("update_auto_off")
+    u = notice(lambda u: u.get("Auto") is False)
+    stored = json.load(open(os.path.join(STATE, "state.json"), encoding="utf-8"))
+    check("Panel can turn automatic update checks off, and it is remembered", u.get("Auto") is False and stored.get("NoUpdateCheck") is True, (u, stored.get("NoUpdateCheck")))
+    panel_rpc("update_auto_on")
+    check("Update check result is cached on disk", os.path.exists(os.path.join(STATE, "update-check.json")))
+
     # 5. Built-in `swarm-bridge update` & `doctor --check-update`
     rc, out, err = run(BIN, "update", "--check")
     check("update --check detects v9.9.0", rc == 0 and "v9.9.0" in out and "Update available" in out, (out, err))

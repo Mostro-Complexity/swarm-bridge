@@ -1,5 +1,6 @@
-// Package update implements explicit user-invoked release checking and SHA-256-verified self-updates.
-// It never makes network calls unless explicitly invoked via `swarm-bridge update` or `doctor --check-update`.
+// Package update implements release checking and SHA-256-verified self-updates.
+// Nothing is downloaded or installed unless the user runs `swarm-bridge update`. The only network call
+// made on its own is the panel's once-a-day look at the latest release (notify.go), which can be turned off.
 package update
 
 import (

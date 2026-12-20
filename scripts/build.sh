@@ -14,6 +14,9 @@ VERSION="${VERSION:-}"
 if [[ -z "$VERSION" ]]; then
   if TAG=$(git describe --tags --exact-match 2>/dev/null); then
     VERSION="${TAG#v}"
+  elif TAG=$(git describe --tags --long --match 'v[0-9]*' 2>/dev/null); then
+    # A build past a tag (v0.3.1-3-gabc) reports 0.3.1+3.gabc, so the panel does not offer 0.3.1 as an upgrade.
+    [[ "$TAG" =~ ^v(.+)-([0-9]+)-(g[0-9a-f]+)$ ]] && VERSION="${BASH_REMATCH[1]}+${BASH_REMATCH[2]}.${BASH_REMATCH[3]}"
   fi
 fi
 
@@ -30,7 +33,8 @@ mkdir -p dist internal/install/payload
 
 # Windows icon + version info (generated COFF resource; no third-party tools needed).
 if command -v python3 >/dev/null 2>&1; then
-  python3 scripts/gen_winres.py docs/assets/icon.ico "${VERSION:-0.0.0}"
+  NUMERIC="${VERSION%%+*}"
+  python3 scripts/gen_winres.py docs/assets/icon.ico "${NUMERIC:-0.0.0}"
 fi
 
 for arch in amd64; do

@@ -69,7 +69,7 @@ curl -fsSL https://raw.githubusercontent.com/Mostro-Complexity/swarm-bridge/main
 - **Lets your AIs talk & wake each other up** — Instead of you playing messenger between windows, AIs send quick async messages to each other; idle sessions wake up automatically to answer.
 - **Lets one AI bring in another (opt-in)** — In folders you explicitly allow, one AI can spin up a fresh Claude, Codex, or Antigravity session to help with a subtask. Off by default.
 - **Teaches your AIs how to use it** — Installs a small `swarm-bridge` skill for Claude Code, Codex, and Antigravity, so they know what to do when an edit is blocked or when you say "hand this to Codex" (instead of working around Swarm Bridge).
-- **One sleek dashboard & one-click pause** — Run `swarm-bridge panel` to open a Fluent-inspired local dashboard with Light/Dark themes, sidebar navigation, live activity timeline, **EN / 中文** toggle, and a big **Protection On/Off** switch whenever you want to step in.
+- **One sleek dashboard & one-click pause** — Run `swarm-bridge panel` to open a Fluent-inspired local dashboard with Light/Dark themes, sidebar navigation, live activity timeline, **EN / 中文** toggle, and a big **Protection On/Off** switch whenever you want to step in. When a newer release is out, the panel says so and shows the command to upgrade.
 - **100% local & safe** — Runs quietly on your own computer (`127.0.0.1`), requires no cloud account, backs up your configs before installing, and never blocks your AIs if it isn't running.
 
 <div align="center">
@@ -192,7 +192,7 @@ swarm-bridge update
 <details>
 <summary><strong>Privacy, data flow & known limitations</strong></summary>
 
-- **No cloud backend, no telemetry, no background network calls.** The only external network call is an explicit user-run `swarm-bridge update` (or `doctor --check-update`).
+- **No cloud backend, no telemetry.** Swarm Bridge goes online in two cases only: you run `swarm-bridge update` (or `doctor --check-update`), or the web panel is open, in which case it asks GitHub for the latest release at most once a day so it can offer an upgrade. That request carries just your version number, nothing is downloaded or installed, and you can turn it off in the panel under **Settings → Updates** (or with `SWARM_BRIDGE_NO_UPDATE_CHECK=1`).
 - Because agents coordinate locally, session goals (first line of latest prompt), edited file paths, cross-agent messages, opt-in spawn prompts, and opt-in shared transcripts enter the receiving agent's context — and therefore go to **that agent's model provider**. Exclude sensitive projects via `swarm-bridge exclude <dir>`.
 - **Known limitations**:
   - Direct shell file edits (`sed -i`, code generators) cannot be blocked beforehand (notified after the fact, not tracked by Git guard).
