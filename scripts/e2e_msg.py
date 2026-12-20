@@ -19,7 +19,7 @@ for name in ("codex", "agentapi"):
         f"sys.exit(1 if __import__('os').path.exists({TMP + '/fail-' + name!r}) else 0)\n")
     os.chmod(f"{FAKE}/{name}", 0o755)
 ENV = dict(os.environ, SWARM_BRIDGE_HOME=TMP + "/state", WSL_DISTRO_NAME="Test", SWARM_BRIDGE_CODEX=FAKE + "/codex",
-           PATH=FAKE + ":" + os.environ["PATH"], SWARM_BRIDGE_NO_BROWSER="1", CLAUDE_CODE_ENTRYPOINT="cli", SWARM_BRIDGE_LANG="zh")
+           PATH=FAKE + ":" + os.environ["PATH"], SWARM_BRIDGE_NO_BROWSER="1", SWARM_BRIDGE_NO_UPDATE_CHECK="1", CLAUDE_CODE_ENTRYPOINT="cli", SWARM_BRIDGE_LANG="zh")
 subprocess.run(["git", "init", "-q", REPO], check=True)
 failures = []
 listeners = []

@@ -85,7 +85,9 @@ type State struct {
 	SpawnAllowed []string // 允许别的 agent 开新会话的目录
 	WakeHours    int      // 空闲多久内唤醒：0 默认，负数关闭
 	Paused       bool
-	Excluded     []string // 归一后的目录
+	// NoUpdateCheck 是用户在面板里关掉了自动检查新版本。
+	NoUpdateCheck bool
+	Excluded      []string // 归一后的目录
 	// ClaimMinutes 是用户设的占用超时，0 表示默认值。
 	ClaimMinutes int
 

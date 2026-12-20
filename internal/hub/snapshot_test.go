@@ -18,7 +18,7 @@ func TestSnapshotRouting(t *testing.T) {
 	rep := msgID(t, s.Reply(a, q, "改了"))
 
 	var v Snapshot
-	if err := json.Unmarshal([]byte(s.Snapshot()), &v); err != nil {
+	if err := json.Unmarshal([]byte(s.Snapshot(nil)), &v); err != nil {
 		t.Fatal(err)
 	}
 	var block, send *SnapshotEntry

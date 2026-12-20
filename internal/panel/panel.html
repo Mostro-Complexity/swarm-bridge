@@ -201,6 +201,13 @@ h2 .count{font-weight:400;color:var(--text-3)}
 .infobar.warn .ic{color:var(--warn)}
 .infobar.bad{background:var(--bad-bg);border-color:var(--bad-soft)}
 .infobar.bad .ic{color:var(--bad)}
+.infobar.info{background:var(--accent-soft);border-color:var(--accent-soft)}
+.infobar.info .ic{color:var(--accent)}
+.infobar.info .grow{flex:1;min-width:0}
+.infobar a{white-space:nowrap}
+.btn{height:30px;padding:0 12px;border:1px solid var(--card-border);border-radius:var(--r-sm);background:var(--card);cursor:pointer;white-space:nowrap;font-size:13px}
+.btn:hover{background:var(--card-hover)}
+.btn:disabled{opacity:.45;cursor:default}
 .infobar .ic{display:grid;place-items:center}
 .infobar svg.i{width:18px;height:18px;stroke-width:1.8}
 .infobar b{font-weight:600}
@@ -365,6 +372,7 @@ a:hover{text-decoration:underline}
   <symbol id="a-codex" viewBox="0 0 24 24"><path d="m5 7.5 4.5 4.5L5 16.5M12 17h7"/></symbol>
   <symbol id="a-agy" viewBox="0 0 24 24"><path d="M5 19 12 5l7 14M8.5 13.5h7"/></symbol>
   <symbol id="a-other" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></symbol>
 </svg>
 
 <div class="app">
@@ -384,7 +392,7 @@ a:hover{text-decoration:underline}
     <button class="nav-item" data-page="history" type="button"><svg class="i"><use href="#i-activity"/></svg><span class="txt" data-l="history"></span></button>
     <div class="nav-bottom">
       <div class="nav-sep"></div>
-      <button class="nav-item" data-page="settings" type="button"><svg class="i"><use href="#i-settings"/></svg><span class="txt" data-l="settings"></span></button>
+      <button class="nav-item" data-page="settings" type="button"><svg class="i"><use href="#i-settings"/></svg><span class="txt" data-l="settings"></span><span class="badge" id="bUpdate"></span></button>
     </div>
   </nav>
 
@@ -393,6 +401,7 @@ a:hover{text-decoration:underline}
     <section class="page on" id="p-overview">
       <div class="infobar bad" id="ibDisc"><span class="ic"><svg class="i"><use href="#i-plug"/></svg></span><div><b data-l="discTitle"></b> <span data-l="disconnected"></span></div></div>
       <div class="infobar warn" id="ibPaused"><span class="ic"><svg class="i"><use href="#i-warn"/></svg></span><div><b data-l="pausedTitle"></b> <span data-l="pausedWarn"></span></div></div>
+      <div class="infobar info" id="ibUpdate"><span class="ic"><svg class="i"><use href="#i-up"/></svg></span><div class="grow"><b id="updTitle"></b> <span id="updHint"></span></div><button class="btn" id="updCopy" type="button"></button><a id="updNotes" target="_blank" rel="noopener noreferrer" data-l="updNotes"></a></div>
       <h1 data-l="overview"></h1>
       <p class="lead" data-l="overviewLead"></p>
       <div class="card hero" id="hero">
@@ -485,6 +494,9 @@ a:hover{text-decoration:underline}
       <div class="stack">
         <div class="card set-row"><div class="icon-box" style="background:none"><svg viewBox="0 0 1024 1024" style="width:40px;height:40px"><use href="#logo"/></svg></div><div class="grow"><div class="t1">Swarm Bridge <span class="t3" id="aboutVer"></span></div><div class="t2" data-l="aboutDesc"></div></div>
           <a href="https://github.com/Mostro-Complexity/swarm-bridge" target="_blank" rel="noopener noreferrer">GitHub</a></div>
+        <div class="card set-row"><div class="icon-box"><svg class="i"><use href="#i-up"/></svg></div><div class="grow"><div class="t1" data-l="updates"></div><div class="t2" id="updStatus"></div><div class="t2" data-l="updPrivacy"></div></div>
+          <button class="btn" id="updNow" type="button" data-l="updNow" disabled></button>
+          <button class="toggle" id="updAuto" type="button" role="switch" aria-checked="false" disabled><span class="track"><span class="knob"></span></span></button></div>
       </div>
     </section>
   </main>
@@ -525,6 +537,13 @@ const UI = {
     spawnDesc: "Folders where agents may launch new agent sessions. Manage with swarm-bridge allow-spawn / disallow-spawn.",
     offByDefault: "Off everywhere (default)", about: "About",
     aboutDesc: "Local coordination hub for Claude Code, Codex and Antigravity. Runs only on 127.0.0.1.",
+    updates: "Updates", updNow: "Check now", updAuto: "Check automatically", updNotes: "Release notes", updCopy: "Copy command", updCopied: "Copied",
+    updTitle: v => "Swarm Bridge " + v + " is available.",
+    updRun: win => ["Run ", win ? " in PowerShell, then reopen this panel." : " in a terminal, then reopen this panel."],
+    updChecking: "Checking…", updCurrent: t => "You have the latest version. Last checked " + t + ".",
+    updFound: v => v + " is available.", updFailed: "Couldn't get an answer from GitHub. It will try again later.",
+    updNever: "Not checked yet.", updOff: "Automatic checking is off.", updLocked: "Turned off by SWARM_BRIDGE_NO_UPDATE_CHECK.",
+    updPrivacy: "When on, this panel asks GitHub for the latest release at most once a day. The request carries only your version number.",
     editing: "Editing", from: "From", to: "To",
     branch: b => b, goal: g => g, note: n => " (" + n + ")", why: w => "Reason: " + w,
     state: {running: "Running", waiting: "Waiting on you", idle: "Idle", ended: "Ended", inactive: "Inactive"},
@@ -565,6 +584,13 @@ const UI = {
     spawnDesc: "允许 AI 新开其他 AI 会话的目录。用 swarm-bridge allow-spawn / disallow-spawn 管理。",
     offByDefault: "全部关闭（默认）", about: "关于",
     aboutDesc: "Claude Code、Codex、Antigravity 的本地协同中枢，只运行在 127.0.0.1。",
+    updates: "版本更新", updNow: "立即检查", updAuto: "自动检查", updNotes: "更新内容", updCopy: "复制命令", updCopied: "已复制",
+    updTitle: v => "Swarm Bridge " + v + " 已发布。",
+    updRun: win => [win ? "在 PowerShell 里运行 " : "在终端里运行 ", "，完成后重新打开面板。"],
+    updChecking: "正在检查…", updCurrent: t => "当前是最新版本。上次检查：" + t + "。",
+    updFound: v => "有新版本 " + v + "。", updFailed: "没能从 GitHub 取到结果，稍后再试。",
+    updNever: "还没检查过。", updOff: "自动检查已关闭。", updLocked: "已被 SWARM_BRIDGE_NO_UPDATE_CHECK 关闭。",
+    updPrivacy: "开启时，打开面板后最多每天向 GitHub 查询一次最新版本，请求里只带当前版本号。",
     editing: "正在改", from: "来自", to: "发给",
     branch: b => b, goal: g => g, note: n => "（" + n + "）", why: w => "理由：" + w,
     state: {running: "运行中", waiting: "等待你操作", idle: "空闲", ended: "已结束", inactive: "无活动"},
@@ -981,7 +1007,37 @@ function render(d) {
   sync($("history"), hist.filter(e => filter === "all" || histGroup(e) === filter), histKey, historyItem, L.noHistory, "i-activity");
   // permissions
   dirs($("sharedDirs"), d.Shared); dirs($("spawnDirs"), d.SpawnAllowed);
+  renderUpdate(d.Update);
   firstPaint = false;
+}
+const UPDATE_CMD = "swarm-bridge update";
+function renderUpdate(u) {
+  const L = UI[lang];
+  u = u || {};
+  const show = !!(u.Newer && u.Auto);
+  $("ibUpdate").classList.toggle("on", show);
+  $("bUpdate").textContent = "↑";
+  $("bUpdate").classList.toggle("on", show);
+  if (show) {
+    const sig = lang + "|" + u.Latest + "|" + !!u.Windows;
+    if ($("ibUpdate").dataset.sig !== sig) { // rebuild only on change so "Copied" and text selection survive polling
+      $("ibUpdate").dataset.sig = sig;
+      const [pre, post] = L.updRun(u.Windows);
+      $("updTitle").textContent = L.updTitle(u.Latest);
+      $("updHint").replaceChildren(document.createTextNode(pre), h("code", "", UPDATE_CMD), document.createTextNode(post));
+      $("updCopy").textContent = L.updCopy;
+      $("updNotes").href = u.URL;
+    }
+  }
+  const when = u.Checked ? new Date(u.Checked * 1000).toLocaleString(lang === "zh" ? "zh-CN" : "en-US", {month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit"}) : "";
+  $("updStatus").textContent = u.Locked ? L.updLocked : u.Busy ? L.updChecking : u.Failed ? L.updFailed
+    : u.Newer ? L.updFound(u.Latest) : when ? L.updCurrent(when) : u.Auto ? L.updNever : L.updOff;
+  $("updNow").disabled = !connected || !!u.Locked || !!u.Busy;
+  $("updAuto").disabled = !connected || !!u.Locked;
+  $("updAuto").classList.toggle("on", !!u.Auto);
+  $("updAuto").setAttribute("aria-checked", String(!!u.Auto));
+  $("updAuto").setAttribute("aria-label", L.updAuto);
+  $("updAuto").title = L.updAuto;
 }
 function badge(id, n) { const b = $(id); b.textContent = n > 99 ? "99+" : String(n); b.classList.toggle("on", n > 0); }
 function dirs(box, list) {
@@ -1041,7 +1097,7 @@ function setConnected(ok) {
   $("live").classList.toggle("off", !ok);
   $("liveTxt").textContent = ok ? UI[lang].live : UI[lang].offline;
   $("ibDisc").classList.toggle("on", !ok);
-  if (!ok) $("toggle").disabled = true;
+  if (!ok) $("toggle").disabled = $("updNow").disabled = $("updAuto").disabled = true;
 }
 async function refresh() {
   try {
@@ -1069,6 +1125,22 @@ $("toggle").onclick = async () => {
   $("toggle").classList.toggle("on", paused); // optimistic: animate immediately
   try { await rpc(paused ? "resume" : "pause"); } catch (e) {}
   refresh();
+};
+$("updNow").onclick = async () => {
+  $("updNow").disabled = true;
+  try { await rpc("update_check"); } catch (e) {}
+  refresh();
+};
+$("updAuto").onclick = async () => {
+  const on = $("updAuto").classList.contains("on");
+  $("updAuto").classList.toggle("on", !on);
+  try { await rpc(on ? "update_auto_off" : "update_auto_on"); } catch (e) {}
+  refresh();
+};
+$("updCopy").onclick = async () => {
+  try { await navigator.clipboard.writeText(UPDATE_CMD); } catch (e) { return; }
+  $("updCopy").textContent = UI[lang].updCopied;
+  setTimeout(() => { $("updCopy").textContent = UI[lang].updCopy; }, 1500);
 };
 mq.addEventListener("change", applyTheme);
 addEventListener("resize", moveInd);

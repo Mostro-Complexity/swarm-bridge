@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/Mostro-Complexity/swarm-bridge/internal/config"
+	"github.com/Mostro-Complexity/swarm-bridge/internal/update"
 )
 
 // Snapshot 是面板要显示的内容。包含语言无关的代码字段，便于前端自由切换中英文。
@@ -21,6 +22,7 @@ type Snapshot struct {
 	Locks        []SnapshotLock    // 正在被占用的文件
 	Shared       []string
 	SpawnAllowed []string
+	Update       *update.Notice `json:",omitempty"` // 新版本提示
 }
 
 type SnapshotSession struct {
@@ -69,7 +71,7 @@ func (s *State) ref(key string) SnapshotRef {
 	return SnapshotRef{Code: x.Code, Agent: AgentName(x.Agent), Name: s.short(x)}
 }
 
-func (s *State) Snapshot() string {
+func (s *State) Snapshot(notice *update.Notice) string {
 	s.Sweep()
 	v := Snapshot{
 		At:           s.now(),
@@ -182,6 +184,7 @@ func (s *State) Snapshot() string {
 		v.Locks = append(v.Locks, l)
 	}
 	sort.Slice(v.Locks, func(i, j int) bool { return v.Locks[i].Path < v.Locks[j].Path })
+	v.Update = notice
 	b, _ := json.Marshal(v)
 	return string(b)
 }

@@ -437,7 +437,7 @@ func uninstall(e env, o options, out io.Writer) error {
 	if config.Load().Relay == "" {
 		stopHub()
 	}
-	for _, n := range []string{"client.json", "state.json", "hub.json", "hub.lock", "hook.log", "bin/swarm-bridge", "bin/swarm-bridge.exe"} {
+	for _, n := range []string{"client.json", "state.json", "update-check.json", "hub.json", "hub.lock", "hook.log", "bin/swarm-bridge", "bin/swarm-bridge.exe"} {
 		_ = os.Remove(filepath.Join(config.Home(), filepath.FromSlash(n)))
 	}
 	for _, f := range oldCopies(filepath.Join(config.Home(), "bin", "swarm-bridge.exe")) {

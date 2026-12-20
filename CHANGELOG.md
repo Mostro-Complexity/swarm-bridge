@@ -13,8 +13,10 @@ Swarm Bridge uses a 3-part version scheme (`X.Y.Z`):
 - **Collaboration flow in the panel**: the Overview page now shows one swimlane per agent with arrows for messages (dashed for replies, animated while still in transit) and red/amber markers linking a blocked or overriding agent to the agent holding the file. Click a message arrow to jump to its conversation.
 - **File locks card**: shows which file each agent is editing and who is waiting for it.
 - **Message threads**: the Messages page groups a question with its replies and shows a delivery stepper (Queued → Waking peer → Delivered → Replied, or Expired).
+- **Upgrade notice in the panel**: when a newer stable release is out, the Overview page shows a banner with the upgrade command and a link to the release notes, and Settings gets a mark. While the panel is open the Hub asks GitHub at most once a day; **Settings → Updates** has a "Check now" button and an off switch (also `SWARM_BRIDGE_NO_UPDATE_CHECK=1`). Versions before this one do not show the notice.
 
 ### Changed
+- Source builds made after a tag now report `X.Y.Z+N.gHASH` (from `git describe`) instead of the fallback version, so they are not offered the release they already contain.
 - **Clearer `swarm_spawn` refusal**: when spawning is not enabled for a directory, the message now names the directory, tells the agent not to start the other agent another way, and gives the user two copyable options: `swarm-bridge allow-spawn <dir>` or `swarm-bridge spawn <agent> <dir> "<task>"`.
 - The SessionStart note and the `swarm_spawn` tool description now point agents to the skill and to that rule.
 - The panel snapshot now carries structured routing data (sender/receiver/holder session refs, reply links, Unix timestamps and current file locks); history entries record who they affected. Existing state files keep working.
