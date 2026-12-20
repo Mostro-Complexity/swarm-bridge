@@ -24,6 +24,18 @@ func TestCompareVersions(t *testing.T) {
 	if CompareVersions("0.3.1", "v0.3.0") <= 0 {
 		t.Fatal("0.3.1 should be > v0.3.0")
 	}
+	if CompareVersions("0.3.1-rc.1", "v0.3.1") >= 0 {
+		t.Fatal("0.3.1-rc.1 should be < v0.3.1")
+	}
+	if CompareVersions("0.3.1-rc.1", "v0.3.1-rc.2") >= 0 {
+		t.Fatal("0.3.1-rc.1 should be < v0.3.1-rc.2")
+	}
+	if CompareVersions("0.3.1-rc.2", "v0.3.1-rc.10") >= 0 {
+		t.Fatal("0.3.1-rc.2 should be < v0.3.1-rc.10")
+	}
+	if CompareVersions("0.3.0", "v0.3.1-rc.1") >= 0 {
+		t.Fatal("0.3.0 should be < v0.3.1-rc.1")
+	}
 	if CompareVersions("0.2.0-ci", "v0.3.0") >= 0 {
 		t.Fatal("0.2.0-ci should be < v0.3.0")
 	}

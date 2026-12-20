@@ -4,6 +4,7 @@ on:
   push:
     tags:
       - 'v[0-9]+.[0-9]+.[0-9]+'
+      - 'v[0-9]+.[0-9]+.[0-9]+-*'
 
 permissions:
   contents: write
@@ -52,13 +53,14 @@ jobs:
         shell: bash
         run: |
           TAG="${GITHUB_REF_NAME}"
-          if [[ ! "$TAG" =~ ^v([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
-            echo "Invalid version tag: $TAG (expected vX.Y.Z)" >&2
+          if [[ ! "$TAG" =~ ^v([0-9]+)\.([0-9]+)\.([0-9]+)(-([0-9A-Za-z.-]+))?$ ]]; then
+            echo "Invalid version tag: $TAG (expected vX.Y.Z or vX.Y.Z-suffix)" >&2
             exit 1
           fi
           VERSION="${TAG#v}"
           PATCH="${BASH_REMATCH[3]}"
-          if [[ "$PATCH" == "0" ]]; then
+          SUFFIX="${BASH_REMATCH[5]:-}"
+          if [[ -z "$SUFFIX" ]]; then
             PRERELEASE="false"
             TITLE="Swarm Bridge v${VERSION}"
           else
@@ -155,9 +157,8 @@ jobs:
           if pre:
               lines.append(
                   "> [!WARNING]\n"
-                  f"> **Test Pre-release (`{tag}`)**: Under Swarm Bridge's versioning policy (`X.Y.Z`), "
-                  "versions where the third digit `Z != 0` are pre-release builds intended for testing. "
-                  "For stable releases (`Z = 0`), see the latest stable release.\n"
+                  f"> **Pre-release (`{tag}`)**: Versions with a pre-release suffix (`vX.Y.Z-<suffix>`) "
+                  "are intended for testing. For stable releases (`vX.Y.Z`), see the latest release.\n"
               )
 
           lines.append(f"## What's Changed in v{ver}\n")

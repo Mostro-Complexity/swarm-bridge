@@ -201,7 +201,7 @@ scripts/build.sh
 
 - 跨平台测试套件（`e2e.py`、`e2e_msg.py`、`e2e_v3.py`、`e2e_install.py`）在 GitHub Actions 的 Ubuntu 与原生 Windows 上自动运行。
 - 本机依赖测试（`e2e_wsl.py`、`e2e_claude.py`、`e2e_codex.py`、Windows 副本试装）可运行 `python3 -I scripts/verify_host.py` 在临时目录里一键安全执行。
-- **版本号规则（`X.Y.Z`）**：正式发版默认递增第二位（`0.2.0` → `0.3.0`，`Z = 0`）；测试预发布递增第三位（`0.3.1`，`Z ≠ 0`）。详见 [docs/releasing.md](docs/releasing.md) 与 [CHANGELOG.md](CHANGELOG.md)。
+- **版本号规则（`X.Y.Z`）**：日常更新仅递增最后一位（`0.3.0` → `0.3.1` → `0.3.2`）；如需测试预发布则加后缀（如 `v0.3.1-rc.1`）。详见 [docs/releasing.md](docs/releasing.md) 与 [CHANGELOG.md](CHANGELOG.md)。
 
 </details>
 

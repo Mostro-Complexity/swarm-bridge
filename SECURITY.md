@@ -2,7 +2,7 @@
 
 ## Supported Versions
 
-Only the latest stable minor release (`X.Y.0`) receives security fixes. Pre-release test builds (`Z != 0`) are for testing only.
+Only the latest stable release (`X.Y.Z`) receives security fixes. Pre-release test builds (`X.Y.Z-<suffix>`) are for testing only.
 
 ## Security Model & Boundaries
 
