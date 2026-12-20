@@ -487,31 +487,56 @@ function metaItem(iconId, text, cls) { const s = h("span", cls || ""); s.append(
 function base(p) { const parts = (p || "").split(/[\\/]/).filter(Boolean); return parts.length ? parts[parts.length - 1] : p; }
 function shortPath(p) { const parts = (p || "").split(/[\\/]/).filter(Boolean); return parts.length > 3 ? "…/" + parts.slice(-3).join("/") : p; }
 
-/* Keyed list reconciliation: keeps existing nodes (no flicker), animates new ones in. */
-function sync(container, list, key, make, emptyText, emptyIcon) {
+/* Keyed list reconciliation: patches DOM in place without detaching unchanged nodes (zero flicker). */
+function sync(container, list, key, make, emptyText, emptyIcon, sigOf) {
+  const items = list || [];
+  if (!items.length) {
+    const txt = emptyText || UI[lang].none;
+    const cur = container.firstElementChild;
+    if (container.children.length === 1 && cur && cur.classList.contains("empty") && cur.dataset.sig === txt) return;
+    const e = h("div", "empty");
+    e.dataset.sig = txt;
+    e.append(icon(emptyIcon || "i-info"), h("div", "", txt));
+    container.replaceChildren(e);
+    return;
+  }
   const old = new Map([...container.children].filter(c => c.dataset.k).map(c => [c.dataset.k, c]));
-  const frag = [];
+  const seen = new Map();
+  const next = [];
   let fresh = 0;
-  (list || []).forEach(item => {
-    const k = key(item), sig = JSON.stringify(item) + lang;
+  items.forEach(item => {
+    const baseKey = key(item);
+    const occ = seen.get(baseKey) || 0;
+    seen.set(baseKey, occ + 1);
+    const k = occ ? baseKey + "#" + occ : baseKey;
+    const sig = (sigOf ? sigOf(item) : JSON.stringify(item)) + "|" + lang;
     let el = old.get(k);
     if (!el || el.dataset.sig !== sig) {
       const n = make(item);
-      n.dataset.k = k; n.dataset.sig = sig;
+      n.dataset.k = k;
+      n.dataset.sig = sig;
       if (!el) {
         n.classList.add("enter");
         n.style.setProperty("--i", Math.min(fresh++, 8));
-        if (!firstPaint && old.size > 0 && n.classList.contains("card")) n.classList.add("flash"); // a brand-new item arrived live
+        if (!firstPaint && old.size > 0 && n.classList.contains("card")) n.classList.add("flash");
+        n.addEventListener("animationend", () => n.classList.remove("enter", "flash"), { once: true });
       }
       el = n;
     }
-    frag.push(el);
+    next.push(el);
   });
-  if (!frag.length) {
-    const e = h("div", "empty"); e.append(icon(emptyIcon || "i-info"), h("div", "", emptyText || UI[lang].none));
-    container.replaceChildren(e); return;
-  }
-  container.replaceChildren(...frag);
+  if (next.length === container.children.length && next.every((el, i) => container.children[i] === el)) return;
+  const keep = new Set(next);
+  [...container.children].forEach(c => { if (!keep.has(c)) c.remove(); });
+  next.forEach((el, i) => {
+    const cur = container.children[i];
+    if (cur !== el) container.insertBefore(el, cur || null);
+  });
+}
+function sessionSig(s) {
+  const L = UI[lang];
+  const seen = typeof s.AgeSecs === "number" ? L.ago(s.AgeSecs) : s.Seen;
+  return JSON.stringify([s.Code, s.Agent, s.Env, s.State, s.StateCode, s.Cwd, s.Branch, s.Goal, seen, s.Files]);
 }
 
 /* ---------- renderers ---------- */
@@ -618,9 +643,9 @@ function render(d) {
   $("cActive").textContent = active.length ? String(active.length) : "";
   badge("bSessions", active.length); badge("bMessages", pending);
   // lists
-  sync($("ovSessions"), active.slice(0, 6), s => s.Code + s.Agent, sessionCard, L.noSessions, "i-agents");
+  sync($("ovSessions"), active.slice(0, 6), s => s.Code + s.Agent, sessionCard, L.noSessions, "i-agents", sessionSig);
   sync($("ovHistory"), hist.slice(0, 7), histKey, historyItem, L.noHistory, "i-activity");
-  sync($("sessions"), sessions, s => s.Code + s.Agent, sessionCard, L.noSessions, "i-agents");
+  sync($("sessions"), sessions, s => s.Code + s.Agent, sessionCard, L.noSessions, "i-agents", sessionSig);
   sync($("messages"), msgs, m => m.ID, messageCard, L.noMessages, "i-chat");
   $("spawnsWrap").classList.toggle("hidden", !spawns.length);
   $("cSpawns").textContent = spawns.length ? String(spawns.length) : "";
@@ -632,6 +657,9 @@ function render(d) {
 }
 function badge(id, n) { const b = $(id); b.textContent = n > 99 ? "99+" : String(n); b.classList.toggle("on", n > 0); }
 function dirs(box, list) {
+  const sig = JSON.stringify(list || []) + "|" + lang;
+  if (box.dataset.sig === sig) return;
+  box.dataset.sig = sig;
   const L = UI[lang];
   if (!list || !list.length) { box.replaceChildren(h("span", "pill", L.offByDefault)); return; }
   box.replaceChildren(...list.map(p => { const c = h("span", "chip"); c.title = p; c.append(icon("i-folder"), h("span", "", p)); return c; }));
