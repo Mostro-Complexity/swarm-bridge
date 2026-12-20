@@ -17,6 +17,8 @@ type change struct {
 	path string
 	// edit 接收旧内容（文件不存在时为 nil），返回新内容；返回 nil 表示不需要这个文件。
 	edit func(old []byte) ([]byte, error)
+	// prune 是删掉文件后最多往上清理几层空目录（0 按 1 算）。
+	prune int
 }
 
 // errRemove 表示这个整个属于本程序的文件该删掉了。
@@ -61,7 +63,7 @@ func group(matcher string, hooks ...map[string]any) json.RawMessage {
 
 // jsonChange 在保持其余内容的前提下修改一个 JSON 文件。
 func jsonChange(path string, remove bool, fn func(*doc) error) change {
-	return change{path, func(old []byte) ([]byte, error) {
+	return change{path: path, edit: func(old []byte) ([]byte, error) {
 		if old == nil && remove {
 			return nil, nil
 		}
@@ -86,7 +88,7 @@ const SidecarName = "swarm-bridge-wake"
 
 // ownJSON 管理一个整个由本程序写的文件。
 func ownJSON(path string, remove bool, v map[string]any) change {
-	return change{path, func(old []byte) ([]byte, error) {
+	return change{path: path, edit: func(old []byte) ([]byte, error) {
 		if remove {
 			// 只删认得出是自己写的。
 			if old != nil && strings.Contains(string(old), "swarm-bridge") {
@@ -197,6 +199,7 @@ func (e env) targets() []target {
 				"rewakeSummary": i18n.T("Swarm Bridge: message from another agent", "Swarm Bridge：收到另一个 agent 的消息"),
 				"rewakeMessage": i18n.T("Swarm Bridge delivered a message from another agent session:\n", "Swarm Bridge 送来另一个 agent 会话的消息：\n")}}),
 		e.mcpJSON(join(".claude.json"), map[string]any{"type": "stdio", "command": e.bin, "args": []string{"mcp"}}),
+		e.skillChange(join(".claude", "skills")),
 	}
 
 	codex := target{name: "codex", detected: exists(e.codexHome)}
@@ -205,7 +208,7 @@ func (e env) targets() []target {
 		e.hooksJSON(filepath.Join(e.codexHome, "hooks.json"), codexEvents,
 			map[string]string{"PreToolUse": codexTools, "PostToolUse": codexTools},
 			map[string]any{"type": "command", "command": e.command("codex"), "timeout": 10}, nil),
-		{toml, func(old []byte) ([]byte, error) {
+		{path: toml, edit: func(old []byte) ([]byte, error) {
 			if old == nil && e.remove {
 				return nil, nil
 			}
@@ -219,6 +222,7 @@ func (e env) targets() []target {
 			}
 			return []byte(out), nil
 		}},
+		e.skillChange(filepath.Join(e.codexHome, "skills")),
 	}
 
 	agy := target{name: "antigravity", detected: exists(join(".gemini", "antigravity")) || exists(join(".gemini", "config"))}
@@ -248,6 +252,7 @@ func (e env) targets() []target {
 			"display_name": "Swarm Bridge 唤醒",
 			"description":  i18n.T("Wake idle Antigravity conversations on peer messages and support opt-in cross-agent session spawning.", "让空闲的对话收到其他 agent 发来的消息，并支持在已授权目录按需新开对话。"),
 		}),
+		e.skillChange(join(".gemini", "config", "skills")),
 	}
 	return []target{claude, codex, agy}
 }

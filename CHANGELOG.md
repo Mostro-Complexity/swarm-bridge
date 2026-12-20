@@ -6,6 +6,15 @@ Swarm Bridge uses a 3-part version scheme (`X.Y.Z`):
 - **Stable releases** increment only the **last** digit (`0.3.0` → `0.3.1` → `0.3.2`).
 - **Pre-release / test builds** add an optional hyphen suffix (`v0.3.1-rc.1`, `v0.3.1-test.1`).
 
+## [Unreleased]
+
+### Added
+- **`swarm-bridge` agent skill**: `install` now writes a short `SKILL.md` playbook for each detected agent — `~/.claude/skills/swarm-bridge/`, `$CODEX_HOME/skills/swarm-bridge/` (default `~/.codex`), and `~/.gemini/config/skills/swarm-bridge/`. It explains the `swarm_*` tools, what to do when an edit or Git command is blocked, how to message peers, and how to hand work to another agent with `swarm_spawn` instead of launching its CLI directly. Reinstall updates it, `uninstall` removes it, a same-named file without the managed marker is left alone, and `doctor` reports it when missing or outdated. WSL distros get it through the normal per-distro install.
+
+### Changed
+- **Clearer `swarm_spawn` refusal**: when spawning is not enabled for a directory, the message now names the directory, tells the agent not to start the other agent another way, and gives the user two copyable options: `swarm-bridge allow-spawn <dir>` or `swarm-bridge spawn <agent> <dir> "<task>"`.
+- The SessionStart note and the `swarm_spawn` tool description now point agents to the skill and to that rule.
+
 ## [0.3.1] - 2026-12-20
 
 ### Added

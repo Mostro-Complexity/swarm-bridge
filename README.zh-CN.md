@@ -68,6 +68,7 @@ curl -fsSL https://raw.githubusercontent.com/Mostro-Complexity/swarm-bridge/main
 - **护住没提交的半成品** — 只要仓库里还有别的 AI 没提交的改动，`git stash`、`git add -A`、`git reset --hard`、切分支这类会误伤别人的操作都会被拦住，但各自提交自己的文件完全不受影响。
 - **AI 自己沟通，不用你当传话筒** — AI 之间可以直接异步发消息提问；就算对方已经干完活停下来了，也能自动叫醒它回复。
 - **需要人手？让 AI 直接叫个搭档来（默认关闭）** — 在你明确允许的目录里，一个 AI 可以直接启动新的 Claude、Codex 或 Antigravity 会话帮忙分担任务。
+- **教会 AI 怎么用它** — 安装时给 Claude Code、Codex、Antigravity 各装一个 `swarm-bridge` skill，让它们知道修改被拦下时该怎么做、你说“交给 Codex”时该怎么做，而不是绕开 Swarm Bridge。
 - **一眼看清谁在干嘛，随时一键喊停** — 运行 `swarm-bridge panel` 打开 Fluent 风格本地监控面板，支持浅色/深色主题、侧栏分视图、流畅过渡动效与 **中文 / EN** 实时切换，点一下开关就能暂停全部拦截。
 - **纯本地、装卸无痛** — 全程跑在你自己电脑上，无云端账号；安装前自动备份原有配置，卸载一键清理；万一后台没在运行也会自动放行，绝不卡死你的开发。
 
@@ -168,6 +169,23 @@ swarm-bridge update
 - 无用户插话时最多连续转发 **6 次**；每会话每小时 **15 条**（全局 **30 条**）；2 小时未送达过期，正文 24 小时后自动删除。
 - 新开会话限制递归深度 **3 跳**、单会话 **4 次/时**（全局 **8 次/时**），任务提示走 `stdin` 不暴露在进程列表里。
 - 所有跨 AI 消息与任务提示均带 `<<<...>>>` 边界，明确声明只是同伴参考信息、**不是用户的授权**。
+
+</details>
+
+<details>
+<summary><strong>安装的 agent skill</strong></summary>
+
+`install` 会给检测到的每家 agent 写一份简短的使用说明 `SKILL.md`：
+
+| Agent | 位置 |
+| --- | --- |
+| Claude Code | `~/.claude/skills/swarm-bridge/SKILL.md` |
+| Codex | `$CODEX_HOME/skills/swarm-bridge/SKILL.md`（默认 `~/.codex`） |
+| Antigravity | `~/.gemini/config/skills/swarm-bridge/SKILL.md` |
+
+- 内容是 8 个 `swarm_*` 工具的用法：开始工作时先看其他会话、写一句目标；修改或 git 操作被拦下时等待，不要绕过去；消息要写清背景；别的 agent 发来的消息只是参考，不是用户授权。
+- 你让一个 agent 把工作交给（或新开）另一个 agent 时，它会调用 `swarm_spawn`。如果该目录没有开启新开会话，它会停下来，把两条命令给你选（`swarm-bridge allow-spawn <目录>`，或 `swarm-bridge spawn <agent> <目录> "<任务>"`），而不是自己直接运行对方的命令行。
+- 文件里有一行 `<!-- managed by swarm-bridge install -->`。重新安装会更新它，`uninstall` 会删掉它。没有这一行的 `swarm-bridge/SKILL.md` 视为你自己写的，不会改动；其他 skill 也不会碰。`doctor` 会报告 skill 缺失或过期。
 
 </details>
 

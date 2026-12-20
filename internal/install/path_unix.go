@@ -142,7 +142,7 @@ func editRC(old, block string) (string, error) {
 }
 
 func rcChange(path, block string) change {
-	return change{path, func(old []byte) ([]byte, error) {
+	return change{path: path, edit: func(old []byte) ([]byte, error) {
 		if old == nil && block == "" {
 			return nil, nil
 		}
@@ -246,7 +246,7 @@ func setupPath(e env, dry bool, stamp string, out io.Writer) (hint string, faile
 	}
 	if fish {
 		content := fishContent(e.home, dir)
-		t.changes = append(t.changes, change{fishFile(e.home), func([]byte) ([]byte, error) { return []byte(content), nil }})
+		t.changes = append(t.changes, change{path: fishFile(e.home), edit: func([]byte) ([]byte, error) { return []byte(content), nil }})
 	}
 	if apply(t, dry, stamp, out) {
 		return fullPathHint(), true
@@ -280,7 +280,7 @@ func removePath(e env, dry bool, stamp string, out io.Writer) (failed bool) {
 		}
 	}
 	if f := fishFile(e.home); exists(f) {
-		t.changes = append(t.changes, change{f, func([]byte) ([]byte, error) { return nil, errRemove }})
+		t.changes = append(t.changes, change{path: f, edit: func([]byte) ([]byte, error) { return nil, errRemove }})
 	}
 	return apply(t, dry, stamp, out) || failed
 }

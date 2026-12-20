@@ -107,8 +107,8 @@ func toolsFor(lang string) []map[string]any {
 			}, "me", "goal")},
 		{"name": "swarm_spawn",
 			"description": t(
-				"Start a new session for another agent (claude, codex, antigravity) in a directory where the user enabled allow-spawn.",
-				"在用户已通过 allow-spawn 开启授权的目录里，为另一家 agent（claude、codex、antigravity）新开一个会话。",
+				"Start a new session for another agent (claude, codex, antigravity), e.g. when the user asks to hand work off or open a new conversation. Requires the user's per-directory opt-in (allow-spawn). If refused, relay the returned commands to the user; never launch agent CLIs or apps directly as a workaround.",
+				"为另一家 agent（claude、codex、antigravity）新开一个会话，例如用户要把工作交出去或新开对话时。需要用户先对该目录开启 allow-spawn。被拒绝时把返回的命令转告用户；不要改为直接启动 agent 命令行或应用。",
 			),
 			"inputSchema": obj(map[string]any{
 				"me":     str(t("This session code", "本会话代号")),

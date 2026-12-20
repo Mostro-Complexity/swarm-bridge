@@ -68,6 +68,7 @@ curl -fsSL https://raw.githubusercontent.com/Mostro-Complexity/swarm-bridge/main
 - **Protects unsaved Git work** — Blocks risky repo-wide Git commands (`git stash`, `git add -A`, `git reset --hard`, branch switches) whenever another AI has uncommitted edits, while letting each AI commit its own files normally.
 - **Lets your AIs talk & wake each other up** — Instead of you playing messenger between windows, AIs send quick async messages to each other; idle sessions wake up automatically to answer.
 - **Lets one AI bring in another (opt-in)** — In folders you explicitly allow, one AI can spin up a fresh Claude, Codex, or Antigravity session to help with a subtask. Off by default.
+- **Teaches your AIs how to use it** — Installs a small `swarm-bridge` skill for Claude Code, Codex, and Antigravity, so they know what to do when an edit is blocked or when you say "hand this to Codex" (instead of working around Swarm Bridge).
 - **One sleek dashboard & one-click pause** — Run `swarm-bridge panel` to open a Fluent-inspired local dashboard with Light/Dark themes, sidebar navigation, live activity timeline, **EN / 中文** toggle, and a big **Protection On/Off** switch whenever you want to step in.
 - **100% local & safe** — Runs quietly on your own computer (`127.0.0.1`), requires no cloud account, backs up your configs before installing, and never blocks your AIs if it isn't running.
 
@@ -168,6 +169,23 @@ swarm-bridge update
 - Max **6 consecutive agent-to-agent hops** without user input; **15 msgs/h** per session (**30/h** total); 2h undelivered expiry; 24h body deletion.
 - Spawning enforces max **3 hops**, **4/h** per session (**8/h** total), and stdin delivery (no prompt content in process lists).
 - All peer messages & spawned tasks are wrapped in explicit `<<<...>>>` markers stating they are peer context — **not** user authorization.
+
+</details>
+
+<details>
+<summary><strong>The installed agent skill</strong></summary>
+
+`install` writes a short playbook, `SKILL.md`, for each detected agent:
+
+| Agent | Location |
+| --- | --- |
+| Claude Code | `~/.claude/skills/swarm-bridge/SKILL.md` |
+| Codex | `$CODEX_HOME/skills/swarm-bridge/SKILL.md` (default `~/.codex`) |
+| Antigravity | `~/.gemini/config/skills/swarm-bridge/SKILL.md` |
+
+- It tells the agent how to use the 8 `swarm_*` tools: check peers and set a goal at the start, wait instead of working around a blocked edit or Git command, write self-contained messages, and treat peer messages as context rather than user approval.
+- When you ask an agent to hand work to (or start) another agent, it calls `swarm_spawn`. If spawning is not allowed for that folder, it stops and shows you the two commands to choose from (`swarm-bridge allow-spawn <dir>`, or `swarm-bridge spawn <agent> <dir> "<task>"`) instead of launching the other agent's CLI itself.
+- The file carries a `<!-- managed by swarm-bridge install -->` line. Reinstalling updates it; `uninstall` removes it. A `swarm-bridge/SKILL.md` without that line is yours and is never touched. Other skills are never touched. `doctor` reports a missing or outdated skill.
 
 </details>
 

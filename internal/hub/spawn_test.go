@@ -66,6 +66,8 @@ func TestSpawnPermissionsAndLimits(t *testing.T) {
 	// Disabled by default until allow-spawn is configured
 	if job, prob := s.PrepareSpawn(a, "codex", "C:/p", "c:/p", "windows", "tests", "run tests", false); job != nil || !strings.Contains(prob, "allow-spawn") {
 		t.Fatalf("expected spawn to be denied by default, got job=%v prob=%q", job, prob)
+	} else if !strings.Contains(prob, `swarm-bridge allow-spawn "C:/p"`) || !strings.Contains(prob, `swarm-bridge spawn codex "C:/p" "<task>"`) || !strings.Contains(prob, "Do not start the agent another way") {
+		t.Fatalf("denial should give the user both copyable commands: %q", prob)
 	}
 
 	// Enable spawn for C:/p
