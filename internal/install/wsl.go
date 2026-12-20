@@ -41,7 +41,7 @@ const pushScript = `set -e; d="$HOME/.swarm-bridge/bin"; mkdir -p "$d"; cat > "$
 const runScript = `exec "$HOME/.swarm-bridge/bin/swarm-bridge" "$@"`
 
 // eachDistro 在每个 WSL 2 发行版里安装或卸载。一个发行版失败不影响其他。
-func eachDistro(cmd, winExe, agents string, dry bool, out io.Writer) error {
+func eachDistro(cmd, winExe, agents string, dry bool, out io.Writer, extra ...string) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Minute)
 	defer cancel()
 	list, err := wslCmd(ctx, nil, "-l", "-v")
@@ -52,7 +52,7 @@ func eachDistro(cmd, winExe, agents string, dry bool, out io.Writer) error {
 	var failed []string
 	for _, d := range distros(list) {
 		fmt.Fprintf(out, i18n.T("\n== WSL distro %s\n", "\n== WSL 发行版 %s\n"), d)
-		if err := oneDistro(ctx, cmd, d, winExe, agents, dry, out); err != nil {
+		if err := oneDistro(ctx, cmd, d, winExe, agents, dry, out, extra...); err != nil {
 			fmt.Fprintln(out, i18n.T("  failed: ", "  失败："), err)
 			failed = append(failed, d)
 		}
@@ -64,16 +64,24 @@ func eachDistro(cmd, winExe, agents string, dry bool, out io.Writer) error {
 }
 
 // distroArgs 是在发行版里运行同一条命令的 wsl.exe 参数。
-func distroArgs(cmd, d, agents string) []string {
+func distroArgs(cmd, d, agents string, extra ...string) []string {
 	args := []string{"-d", d, "-e", "sh", "-c", runScript, "sh", cmd, "--distro", d}
 	if agents != "" {
 		args = append(args, "--agents", agents)
 	}
-	return args
+	return append(args, extra...)
 }
 
-func oneDistro(ctx context.Context, cmd, d, winExe, agents string, dry bool, out io.Writer) error {
-	args := distroArgs(cmd, d, agents)
+// distroExtra 是要原样传给发行版里那次 install/uninstall 的开关。
+func distroExtra(o options) []string {
+	if o.noPath {
+		return []string{"--no-path"}
+	}
+	return nil
+}
+
+func oneDistro(ctx context.Context, cmd, d, winExe, agents string, dry bool, out io.Writer, extra ...string) error {
+	args := distroArgs(cmd, d, agents, extra...)
 	if cmd == "install" {
 		if dry {
 			fmt.Fprintln(out, i18n.T("  would install to ~/.swarm-bridge and configure detected agents in this distro", "  会安装到 ~/.swarm-bridge，并配置发行版里检测到的 agent"))

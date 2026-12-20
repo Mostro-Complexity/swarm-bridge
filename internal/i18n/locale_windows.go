@@ -5,8 +5,8 @@ package i18n
 import "syscall"
 
 var (
-	kernel32               = syscall.NewLazyDLL("kernel32.dll")
-	getUserDefaultUILang   = kernel32.NewProc("GetUserDefaultUILanguage")
+	kernel32             = syscall.NewLazyDLL("kernel32.dll")
+	getUserDefaultUILang = kernel32.NewProc("GetUserDefaultUILanguage")
 )
 
 func detectOSLocale() string {

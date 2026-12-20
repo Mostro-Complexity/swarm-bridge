@@ -4,12 +4,16 @@
 #   curl -fsSL https://raw.githubusercontent.com/Mostro-Complexity/swarm-bridge/main/scripts/install.sh | bash
 #   curl -fsSL https://raw.githubusercontent.com/Mostro-Complexity/swarm-bridge/main/scripts/install.sh | bash -s -- --dry-run
 #   curl -fsSL https://raw.githubusercontent.com/Mostro-Complexity/swarm-bridge/main/scripts/install.sh | bash -s -- --version v0.3.0
+#   (pass --no-path or set SWARM_BRIDGE_NO_PATH=1 to leave PATH and shell startup files alone)
 set -euo pipefail
 
 REPO="${SWARM_BRIDGE_REPO:-Mostro-Complexity/swarm-bridge}"
 API="${SWARM_BRIDGE_RELEASE_API:-https://api.github.com/repos/${REPO}}"
 VERSION=""
 PRERELEASE=0
+DRY_RUN=0
+NO_PATH=0
+case "${SWARM_BRIDGE_NO_PATH:-}" in ""|0|false|no) ;; *) NO_PATH=1 ;; esac
 INSTALL_ARGS=()
 
 while [[ $# -gt 0 ]]; do
@@ -23,10 +27,12 @@ while [[ $# -gt 0 ]]; do
       shift
       ;;
     -h|--help)
-      sed -n '2,6p' "$0"
+      sed -n '2,7p' "$0"
       exit 0
       ;;
     *)
+      [[ "$1" == "--dry-run" ]] && DRY_RUN=1
+      [[ "$1" == "--no-path" ]] && NO_PATH=1
       INSTALL_ARGS+=("$1")
       shift
       ;;
@@ -54,7 +60,7 @@ if [[ -z "$VERSION" ]]; then
   fi
 fi
 VERSION="v${VERSION#v}"
-if [[ ! "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+if [[ ! "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
   echo "Error: could not resolve a valid release tag (got '$VERSION')." >&2
   exit 1
 fi
@@ -84,3 +90,21 @@ echo "Verifying SHA-256 checksum..."
 chmod +x "${TMP}/${ASSET}"
 echo "Running ${ASSET} install ${INSTALL_ARGS[*]:-}..."
 "${TMP}/${ASSET}" install "${INSTALL_ARGS[@]}"
+
+if [[ "$DRY_RUN" -eq 0 ]]; then
+  BIN_PATH="${SWARM_BRIDGE_HOME:-$HOME/.swarm-bridge}/bin/swarm-bridge"
+  echo
+  if [[ "$NO_PATH" -eq 1 ]]; then
+    echo "Done. Run it with the full path: ${BIN_PATH} panel"
+  elif command -v swarm-bridge >/dev/null 2>&1; then
+    echo "Done. \`swarm-bridge\` is ready — try: swarm-bridge panel"
+  else
+    case "$(basename "${SHELL:-}")" in
+      zsh) RC="~/.zshrc" ;;
+      fish) RC="~/.config/fish/conf.d/swarm-bridge.fish" ;;
+      bash) RC="~/.bashrc" ;;
+      *) if [[ -f "$HOME/.bashrc" ]]; then RC="~/.bashrc"; elif [[ -f "$HOME/.zshrc" ]]; then RC="~/.zshrc"; else RC="~/.profile"; fi ;;
+    esac
+    echo "Done. Open a new terminal (or run \`source ${RC}\`) and then run: swarm-bridge panel"
+  fi
+fi

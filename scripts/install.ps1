@@ -8,12 +8,15 @@
   .\install.ps1 -DryRun
 .EXAMPLE
   .\install.ps1 -Version v0.3.0
+.EXAMPLE
+  .\install.ps1 -NoPath   # do not add swarm-bridge to the user PATH (or set SWARM_BRIDGE_NO_PATH=1)
 #>
 param(
   [string]$Version = "",
   [switch]$Prerelease,
   [switch]$DryRun,
   [switch]$NoWSL,
+  [switch]$NoPath,
   [string]$Agents = ""
 )
 
@@ -36,7 +39,7 @@ if (-not $Version) {
   $Version = $rel.tag_name
 }
 $Version = "v" + $Version.TrimStart("v")
-if ($Version -notmatch '^v\d+\.\d+\.\d+$') {
+if ($Version -notmatch '^v\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$') {
   throw "Invalid release tag: $Version"
 }
 
@@ -75,12 +78,30 @@ try {
   $ArgsList = @("install")
   if ($DryRun) { $ArgsList += "--dry-run" }
   if ($NoWSL)  { $ArgsList += "--no-wsl" }
+  if ($NoPath) { $ArgsList += "--no-path" }
   if ($Agents) { $ArgsList += @("--agents", $Agents) }
 
   Write-Host "Running $Asset $($ArgsList -join ' ')..."
   & $ExePath @ArgsList
   if ($LASTEXITCODE -ne 0) {
     throw "Installer exited with code $LASTEXITCODE"
+  }
+
+  if (-not $DryRun) {
+    $StateDir = if ($env:SWARM_BRIDGE_HOME) { $env:SWARM_BRIDGE_HOME } else { Join-Path $env:USERPROFILE ".swarm-bridge" }
+    $BinDir = Join-Path $StateDir "bin"
+    $SkipPath = $NoPath -or ($env:SWARM_BRIDGE_NO_PATH -and @("0", "false", "no") -notcontains $env:SWARM_BRIDGE_NO_PATH)
+    Write-Host ""
+    if ($SkipPath) {
+      Write-Host "Done. Run it with the full path: $(Join-Path $BinDir 'swarm-bridge.exe') panel"
+    } else {
+      # The installer updated the user PATH for new terminals; make it work in this window too.
+      $entries = @($env:Path -split ';' | ForEach-Object { $_.Trim().TrimEnd('\') })
+      if ($entries -notcontains $BinDir.TrimEnd('\')) {
+        $env:Path = "$BinDir;$env:Path"
+      }
+      Write-Host "Done. ``swarm-bridge`` is ready in this PowerShell window (and in new terminals) - try: swarm-bridge panel"
+    }
   }
 } finally {
   Remove-Item -Recurse -Force -ErrorAction SilentlyContinue $TmpDir

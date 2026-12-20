@@ -6,6 +6,17 @@ Swarm Bridge uses a 3-part version scheme (`X.Y.Z`):
 - **Stable releases** increment the **second** digit (`0.2.0` → `0.3.0`, with `Z = 0`).
 - **Test / pre-release builds** increment the **third** digit (`0.2.1`, `0.2.2`, … with `Z ≠ 0`).
 
+## [0.3.1] - Unreleased
+
+### Added
+- **`swarm-bridge` on PATH after install**: `install` now makes the command directly runnable and `uninstall` undoes it.
+  - **Linux / WSL 2**: creates `~/.local/bin/swarm-bridge` → `~/.swarm-bridge/bin/swarm-bridge` (never touching an existing foreign file there) and, if that directory isn't on `$PATH` yet, adds a marked, idempotent block to `~/.bashrc` / `~/.zshrc` (or `~/.profile`, or a fish `conf.d` file). Originals are backed up first.
+  - **Windows**: appends `%USERPROFILE%\.swarm-bridge\bin` to the user `Path` (`HKCU\Environment`, keeping its value type and all other entries) and broadcasts the change; `install.ps1` also updates the current PowerShell session so `swarm-bridge` works immediately.
+  - `doctor` reports whether `swarm-bridge` resolves on PATH. Opt out with `--no-path` or `SWARM_BRIDGE_NO_PATH=1`.
+
+### Fixed
+- `install.sh` / `install.ps1` now accept pre-release tags such as `v0.3.1-rc.1`.
+
 ## [0.3.0] - 2026-12-20
 
 ### Added
