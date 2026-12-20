@@ -27,10 +27,13 @@ for d in (HOME, STATE, REPO, FAKE, os.path.join(HOME, ".claude"), os.path.join(H
 # Create cross-platform mock binaries for claude, codex, and agentapi
 def make_mock(name):
     py = os.path.join(FAKE, f"{name}_mock.py")
+    read_stdin = name in ("claude", "codex")
     open(py, "w", encoding="utf-8").write(
         "import json, os, sys\n"
+        "if 'app-server' in sys.argv[1:]:\n"
+        "    sys.exit(1)\n"
         "stdin_text = ''\n"
-        "if not sys.stdin.isatty():\n"
+        f"if {read_stdin!r} and not sys.stdin.isatty():\n"
         "    try:\n"
         "        stdin_text = sys.stdin.read()\n"
         "    except Exception:\n"
