@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """端到端测试：在临时目录里用三家的 hook 输入格式调用编译好的程序。用法：python3 -I scripts/e2e.py <可执行文件>"""
 import json, os, re, shutil, signal, subprocess, sys, tempfile, threading, time
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
 
 BIN = os.path.abspath(sys.argv[1])
 TMP = tempfile.mkdtemp(prefix="swarm-e2e-")

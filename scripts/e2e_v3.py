@@ -7,6 +7,9 @@
 Usage: python3 -I scripts/e2e_v3.py <binary>
 """
 import hashlib, http.server, json, os, re, shutil, subprocess, sys, tempfile, threading, time, urllib.request
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
 
 IS_WIN = os.name == "nt"
 EXT = ".exe" if IS_WIN else ""

@@ -8,6 +8,9 @@ Usage:
   python3 -I scripts/verify_host.py --bin-linux dist/swarm-bridge-linux-amd64 --bin-win dist/swarm-bridge-windows-amd64.exe
 """
 import argparse, os, platform, shutil, subprocess, sys
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
