@@ -26,6 +26,30 @@
   </p>
 </div>
 
+## Install in One Line
+
+Supports **Windows (auto-configures Windows + all WSL 2 distros)** and **Linux** (`x86-64`). Both scripts automatically verify `SHA256SUMS.txt` before installing.
+
+**Windows (PowerShell):**
+```powershell
+irm https://raw.githubusercontent.com/Mostro-Complexity/swarm-bridge/main/scripts/install.ps1 | iex
+```
+
+**Linux:**
+```bash
+curl -fsSL https://raw.githubusercontent.com/Mostro-Complexity/swarm-bridge/main/scripts/install.sh | bash
+```
+
+> Want to preview what will change first? Pass `-DryRun` (PowerShell) or `-s -- --dry-run` (bash). Existing configs are always backed up to `~/.swarm-bridge/backups/`, and `swarm-bridge uninstall` removes everything cleanly.
+
+### 3 Quick Steps After Installing
+
+1. **Restart** any already-open Claude Code, Codex, or Antigravity windows.
+2. **Codex users**: run `codex`, type `/hooks`, and trust the `swarm-bridge` entries (once on Windows and once per WSL distro).
+3. **Antigravity users (optional)**: to let sleeping Antigravity chats wake up automatically, enable **Swarm Bridge 唤醒** in Antigravity Automations.
+
+---
+
 ## Why Use Swarm Bridge?
 
 | Without Swarm Bridge | With Swarm Bridge |
@@ -50,30 +74,6 @@
 <div align="center">
   <img src="docs/assets/panel-preview.png" alt="Swarm Bridge Local Browser Dashboard" width="760" />
 </div>
-
----
-
-## Install in One Line
-
-Supports **Windows (auto-configures Windows + all WSL 2 distros)** and **Linux** (`x86-64`). Both scripts automatically verify `SHA256SUMS.txt` before installing.
-
-**Windows (PowerShell):**
-```powershell
-irm https://raw.githubusercontent.com/Mostro-Complexity/swarm-bridge/main/scripts/install.ps1 | iex
-```
-
-**Linux:**
-```bash
-curl -fsSL https://raw.githubusercontent.com/Mostro-Complexity/swarm-bridge/main/scripts/install.sh | bash
-```
-
-> Want to preview what will change first? Pass `-DryRun` (PowerShell) or `-s -- --dry-run` (bash). Existing configs are always backed up to `~/.swarm-bridge/backups/`, and `swarm-bridge uninstall` removes everything cleanly.
-
-### 3 Quick Steps After Installing
-
-1. **Restart** any already-open Claude Code, Codex, or Antigravity windows.
-2. **Codex users**: run `codex`, type `/hooks`, and trust the `swarm-bridge` entries (once on Windows and once per WSL distro).
-3. **Antigravity users (optional)**: to let sleeping Antigravity chats wake up automatically, enable **Swarm Bridge 唤醒** in Antigravity Automations.
 
 ### Everyday Commands
 

@@ -26,6 +26,30 @@
   </p>
 </div>
 
+## 一行命令安装
+
+支持 **Windows（自动配好 Windows + 全部 WSL 2 发行版）** 与 **Linux**（`x86-64`），安装脚本均会强制校验 `SHA256SUMS.txt`。
+
+**Windows（PowerShell）：**
+```powershell
+irm https://raw.githubusercontent.com/Mostro-Complexity/swarm-bridge/main/scripts/install.ps1 | iex
+```
+
+**Linux：**
+```bash
+curl -fsSL https://raw.githubusercontent.com/Mostro-Complexity/swarm-bridge/main/scripts/install.sh | bash
+```
+
+> 想先看会改哪些配置？加 `-DryRun`（PowerShell）或 `-s -- --dry-run`（bash）。改写前原文件自动备份在 `~/.swarm-bridge/backups/`，随时可用 `swarm-bridge uninstall` 干净卸载。
+
+### 装完后的 3 步小检查
+
+1. **重启**已经打开的 Claude Code、Codex、Antigravity 窗口，让新配置生效。
+2. **用 Codex 的话**：运行 `codex`，输入 `/hooks`，信任带 `swarm-bridge` 的条目（Windows 和每个 WSL 发行版各做一次）。
+3. **用 Antigravity 的话（可选）**：如果想让空闲中的对话能被自动叫醒，在 Antigravity 的 Automations 里打开 **Swarm Bridge 唤醒** 开关。
+
+---
+
 ## 它帮你解决什么问题？
 
 | 没装 Swarm Bridge 之前 | 装上 Swarm Bridge 之后 |
@@ -50,30 +74,6 @@
 <div align="center">
   <img src="docs/assets/panel-preview.zh-CN.png" alt="Swarm Bridge 本地监控网页实机截图" width="760" />
 </div>
-
----
-
-## 一行命令安装
-
-支持 **Windows（自动配好 Windows + 全部 WSL 2 发行版）** 与 **Linux**（`x86-64`），安装脚本均会强制校验 `SHA256SUMS.txt`。
-
-**Windows（PowerShell）：**
-```powershell
-irm https://raw.githubusercontent.com/Mostro-Complexity/swarm-bridge/main/scripts/install.ps1 | iex
-```
-
-**Linux：**
-```bash
-curl -fsSL https://raw.githubusercontent.com/Mostro-Complexity/swarm-bridge/main/scripts/install.sh | bash
-```
-
-> 想先看会改哪些配置？加 `-DryRun`（PowerShell）或 `-s -- --dry-run`（bash）。改写前原文件自动备份在 `~/.swarm-bridge/backups/`，随时可用 `swarm-bridge uninstall` 干净卸载。
-
-### 装完后的 3 步小检查
-
-1. **重启**已经打开的 Claude Code、Codex、Antigravity 窗口，让新配置生效。
-2. **用 Codex 的话**：运行 `codex`，输入 `/hooks`，信任带 `swarm-bridge` 的条目（Windows 和每个 WSL 发行版各做一次）。
-3. **用 Antigravity 的话（可选）**：如果想让空闲中的对话能被自动叫醒，在 Antigravity 的 Automations 里打开 **Swarm Bridge 唤醒** 开关。
 
 ### 常用命令
 
