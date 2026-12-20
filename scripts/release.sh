@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # 按三位版本号规则（X.Y.Z）计算并打发布标签，推送后由 GitHub Actions 自动构建发布：
-#   - 默认（release）：递增第二位（如 0.2.0 -> 0.3.0），Z 归零，发布为正式版
-#   - 测试（test）：   递增第三位（如 0.2.0 -> 0.2.1），Z != 0，发布为预发布（Pre-release）
-#   - 手动指定：       scripts/release.sh 0.3.0 或 scripts/release.sh v0.3.1
+#   - 默认（release / patch）：仅递增最后一位（如 0.3.0 -> 0.3.1 -> 0.3.2），发布为正式版
+#   - 预发布（test / pre）：   基于下一个最后一位加预发布后缀（如 0.3.1-rc.1），发布为 Pre-release
+#   - 手动指定：               scripts/release.sh 0.3.1 或 scripts/release.sh v0.3.1-rc.1
 #
 # 用法：
-#   scripts/release.sh [--push] [release|test|X.Y.Z]
+#   scripts/release.sh [--push] [release|patch|test|X.Y.Z|X.Y.Z-suffix]
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -27,42 +27,42 @@ if [[ -n "$(git status --porcelain)" ]]; then
   exit 1
 fi
 
-LATEST=$(git tag -l 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | head -n 1 || true)
+LATEST=$(git tag -l 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -n 1 || true)
 if [[ -z "$LATEST" ]]; then
-  CUR_X=0; CUR_Y=2; CUR_Z=0
+  CUR_X=0; CUR_Y=3; CUR_Z=0
 else
   VER="${LATEST#v}"
   IFS='.' read -r CUR_X CUR_Y CUR_Z <<< "$VER"
 fi
 
 case "$MODE" in
-  release)
+  release|patch)
     if [[ -z "$LATEST" ]]; then
-      NEXT="0.2.0"
-    else
-      NEXT="${CUR_X}.$((CUR_Y + 1)).0"
-    fi
-    ;;
-  test)
-    if [[ -z "$LATEST" ]]; then
-      NEXT="0.2.1"
+      NEXT="0.3.1"
     else
       NEXT="${CUR_X}.${CUR_Y}.$((CUR_Z + 1))"
     fi
     ;;
+  test|pre)
+    BASE_NEXT="${CUR_X}.${CUR_Y}.$((CUR_Z + 1))"
+    N=1
+    while git rev-parse "v${BASE_NEXT}-rc.${N}" >/dev/null 2>&1; do
+      N=$((N + 1))
+    done
+    NEXT="${BASE_NEXT}-rc.${N}"
+    ;;
   *)
     NEXT="${MODE#v}"
-    if [[ ! "$NEXT" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-      echo "Error: invalid version '$MODE'. Expected X.Y.Z (e.g. 0.3.0 or 0.3.1)." >&2
+    if [[ ! "$NEXT" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+      echo "Error: invalid version '$MODE'. Expected X.Y.Z or X.Y.Z-suffix (e.g. 0.3.1 or 0.3.1-rc.1)." >&2
       exit 1
     fi
     ;;
 esac
 
 TAG="v${NEXT}"
-IFS='.' read -r NX NY NZ <<< "$NEXT"
 KIND="stable release"
-if [[ "$NZ" != "0" ]]; then
+if [[ "$NEXT" == *-* ]]; then
   KIND="pre-release (test build)"
 fi
 
@@ -71,8 +71,8 @@ if git rev-parse "$TAG" >/dev/null 2>&1; then
   exit 1
 fi
 
-echo "Latest tag : ${LATEST:-<none>}"
-echo "Next tag   : ${TAG} (${KIND})"
+echo "Latest stable tag : ${LATEST:-<none>}"
+echo "Next tag          : ${TAG} (${KIND})"
 
 git tag -a "$TAG" -m "Release ${TAG}"
 echo "Created annotated tag ${TAG}."

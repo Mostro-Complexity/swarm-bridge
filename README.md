@@ -201,7 +201,7 @@ Or install on native Linux via `go install github.com/Mostro-Complexity/swarm-br
 
 - Portable CI suites (`e2e.py`, `e2e_msg.py`, `e2e_v3.py`, `e2e_install.py`) run on Ubuntu and native Windows (`windows-latest`).
 - Host-dependent suites (`e2e_wsl.py`, `e2e_claude.py`, `e2e_codex.py`, `--windows` install) can be run safely in temp dirs via `python3 -I scripts/verify_host.py`.
-- **Versioning (`X.Y.Z`)**: Stable releases increment the **second** digit (`0.2.0` → `0.3.0`, `Z = 0`); test pre-releases increment the **third** digit (`0.3.1`, `Z ≠ 0`). See [docs/releasing.md](docs/releasing.md) and [CHANGELOG.md](CHANGELOG.md).
+- **Versioning (`X.Y.Z`)**: Updates increment only the **last** digit (`0.3.0` → `0.3.1` → `0.3.2`); optional test pre-releases use a hyphen suffix (`v0.3.1-rc.1`). See [docs/releasing.md](docs/releasing.md) and [CHANGELOG.md](CHANGELOG.md).
 
 </details>
 

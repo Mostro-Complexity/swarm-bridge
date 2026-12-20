@@ -107,30 +107,72 @@ func assetName() (string, error) {
 	return "", fmt.Errorf(i18n.T("unsupported OS for prebuilt update: %s", "当前系统暂无预编译更新包：%s"), runtime.GOOS)
 }
 
-func parseVersion(v string) ([3]int, bool) {
+func parseVersion(v string) ([3]int, string, bool) {
 	v = strings.TrimPrefix(strings.TrimSpace(v), "v")
-	if i := strings.IndexAny(v, "-+"); i >= 0 {
+	if i := strings.IndexByte(v, '+'); i >= 0 {
+		v = v[:i]
+	}
+	pre := ""
+	if i := strings.IndexByte(v, '-'); i >= 0 {
+		pre = v[i+1:]
 		v = v[:i]
 	}
 	parts := strings.Split(v, ".")
 	if len(parts) != 3 {
-		return [3]int{}, false
+		return [3]int{}, "", false
 	}
 	var out [3]int
 	for i, p := range parts {
 		n, err := strconv.Atoi(p)
 		if err != nil || n < 0 {
-			return [3]int{}, false
+			return [3]int{}, "", false
 		}
 		out[i] = n
 	}
-	return out, true
+	return out, pre, true
 }
 
-// CompareVersions compares two X.Y.Z strings; returns -1 if a < b, 0 if equal, 1 if a > b.
+func comparePrerelease(a, b string) int {
+	if a == b {
+		return 0
+	}
+	if a == "" {
+		return 1 // stable > pre-release
+	}
+	if b == "" {
+		return -1
+	}
+	pa, pb := strings.Split(a, "."), strings.Split(b, ".")
+	for i := 0; i < len(pa) && i < len(pb); i++ {
+		if pa[i] == pb[i] {
+			continue
+		}
+		na, ea := strconv.Atoi(pa[i])
+		nb, eb := strconv.Atoi(pb[i])
+		switch {
+		case ea == nil && eb == nil:
+			if na < nb {
+				return -1
+			}
+			return 1
+		case ea == nil:
+			return -1
+		case eb == nil:
+			return 1
+		default:
+			return strings.Compare(pa[i], pb[i])
+		}
+	}
+	if len(pa) < len(pb) {
+		return -1
+	}
+	return 1
+}
+
+// CompareVersions compares two SemVer strings (X.Y.Z or X.Y.Z-pre); returns -1 if a < b, 0 if equal, 1 if a > b.
 func CompareVersions(a, b string) int {
-	pa, oka := parseVersion(a)
-	pb, okb := parseVersion(b)
+	pa, prea, oka := parseVersion(a)
+	pb, preb, okb := parseVersion(b)
 	if !oka || !okb {
 		return strings.Compare(strings.TrimPrefix(a, "v"), strings.TrimPrefix(b, "v"))
 	}
@@ -142,7 +184,7 @@ func CompareVersions(a, b string) int {
 			return 1
 		}
 	}
-	return 0
+	return comparePrerelease(prea, preb)
 }
 
 // CheckLatest queries the release API and reports whether a newer version is available.
@@ -220,10 +262,10 @@ func Run(args []string, out io.Writer) error {
 	f.SetOutput(out)
 	f.BoolVar(&checkOnly, "check", false, i18n.T("Only check for updates without downloading", "仅检查是否有新版本，不下载安装"))
 	f.BoolVar(&dryRun, "dry-run", false, i18n.T("Preview what update would do without changing files", "预览更新操作，不改动任何文件"))
-	f.BoolVar(&pre, "prerelease", false, i18n.T("Include test pre-releases (Z != 0)", "包含第三位非零的测试预发布版本"))
+	f.BoolVar(&pre, "prerelease", false, i18n.T("Include pre-release builds (e.g. v0.3.1-rc.1)", "包含带后缀的测试预发布版本（如 v0.3.1-rc.1）"))
 	f.BoolVar(&force, "force", false, i18n.T("Reinstall even if already on the latest version", "即使已是最新版也重新安装"))
 	f.BoolVar(&noWSL, "no-wsl", false, i18n.T("Do not update WSL distros (Windows only)", "不处理 WSL 发行版（仅 Windows）"))
-	f.StringVar(&wantVer, "version", "", i18n.T("Install a specific release tag (e.g. v0.3.0)", "安装指定版本号（如 v0.3.0）"))
+	f.StringVar(&wantVer, "version", "", i18n.T("Install a specific release tag (e.g. v0.3.1)", "安装指定版本号（如 v0.3.1）"))
 	f.StringVar(&agents, "agents", "", i18n.T("Only configure selected agents: claude,codex,antigravity", "只处理指定 agent：claude,codex,antigravity"))
 	if err := f.Parse(args); err != nil {
 		return err
