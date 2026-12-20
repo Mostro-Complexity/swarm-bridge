@@ -29,9 +29,16 @@ func Detach(exe string, args ...string) (err error) {
 	return err
 }
 
-// DetachIn launches a detached background process in dir with optional extraEnv and logFile output.
-func DetachIn(exe, dir, logFile string, extraEnv []string, args ...string) (pid int, err error) {
-	var lf *os.File
+// DetachIn launches a detached background process in dir with optional stdinFile, logFile, and extraEnv.
+func DetachIn(exe, dir, stdinFile, logFile string, extraEnv []string, args ...string) (pid int, err error) {
+	var sf, lf *os.File
+	if stdinFile != "" {
+		sf, err = os.Open(stdinFile)
+		if err != nil {
+			return 0, err
+		}
+		defer sf.Close()
+	}
 	if logFile != "" {
 		if err := os.MkdirAll(filepath.Dir(logFile), 0o700); err == nil {
 			if f, err := os.OpenFile(logFile, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600); err == nil {
@@ -41,6 +48,9 @@ func DetachIn(exe, dir, logFile string, extraEnv []string, args ...string) (pid 
 		}
 	}
 	for _, flags := range []uint32{detachedProcess | newProcessGroup | breakawayFromJob, detachedProcess | newProcessGroup} {
+		if sf != nil {
+			_, _ = sf.Seek(0, 0)
+		}
 		cmd := exec.Command(exe, args...)
 		if dir != "" {
 			cmd.Dir = dir
@@ -49,6 +59,9 @@ func DetachIn(exe, dir, logFile string, extraEnv []string, args ...string) (pid 
 		}
 		if len(extraEnv) > 0 {
 			cmd.Env = append(os.Environ(), extraEnv...)
+		}
+		if sf != nil {
+			cmd.Stdin = sf
 		}
 		if lf != nil {
 			cmd.Stdout = lf

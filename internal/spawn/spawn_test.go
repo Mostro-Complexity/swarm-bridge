@@ -17,10 +17,10 @@ func TestLaunchMockClaudeAndCodex(t *testing.T) {
 	var scriptExt, scriptBody string
 	if runtime.GOOS == "windows" {
 		scriptExt = ".cmd"
-		scriptBody = "@echo off\r\necho MOCK_ARGS=%*\r\n"
+		scriptBody = "@echo off\r\necho ARGS=%*\r\nmore\r\n"
 	} else {
 		scriptExt = ".sh"
-		scriptBody = "#!/bin/sh\necho \"MOCK_ARGS=$*\"\n"
+		scriptBody = "#!/bin/sh\necho \"ARGS=$*\"\ncat\n"
 	}
 
 	fakeClaude := filepath.Join(home, "fake-claude"+scriptExt)
@@ -46,13 +46,13 @@ func TestLaunchMockClaudeAndCodex(t *testing.T) {
 		t.Fatalf("log %s did not contain %q; got %q", p, want, string(b))
 	}
 
-	lp1, pid1, err := Launch("claude", work, "spawn-t1", "hello-claude")
+	lp1, pid1, err := Launch("claude", work, "spawn-t1", "line1\n<<<spawn-t1\nhello-claude\nspawn-t1>>>")
 	if err != nil || pid1 <= 0 {
 		t.Fatalf("claude launch failed: pid=%d err=%v", pid1, err)
 	}
 	waitLog(lp1, "hello-claude")
 
-	lp2, pid2, err := Launch("codex", work, "spawn-t2", "hello-codex")
+	lp2, pid2, err := Launch("codex", work, "spawn-t2", "line1\n<<<spawn-t2\nhello-codex\nspawn-t2>>>")
 	if err != nil || pid2 <= 0 {
 		t.Fatalf("codex launch failed: pid=%d err=%v", pid2, err)
 	}

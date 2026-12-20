@@ -80,24 +80,33 @@ func FindCodex() (string, error) {
 	return "", errors.New(i18n.T("codex CLI not found in PATH", "找不到 codex 命令"))
 }
 
-// Launch starts a detached session for agent ("claude" or "codex") in dir with prompt.
-// Returns the spawn log file path and process PID.
+// Launch starts a detached session for agent ("claude" or "codex") in dir with prompt passed via stdin.
+// Delivering the prompt via stdin avoids Windows .cmd newline/redirection truncation, shell length limits,
+// and keeps prompt content out of process command-line listings.
 func Launch(agent, dir, spawnID, prompt string) (logPath string, pid int, err error) {
-	logPath = filepath.Join(config.Home(), "spawns", spawnID+".log")
+	spawnsDir := filepath.Join(config.Home(), "spawns")
+	if err := os.MkdirAll(spawnsDir, 0o700); err != nil {
+		return "", 0, err
+	}
+	promptPath := filepath.Join(spawnsDir, spawnID+".prompt")
+	if err := os.WriteFile(promptPath, []byte(prompt), 0o600); err != nil {
+		return "", 0, err
+	}
+	logPath = filepath.Join(spawnsDir, spawnID+".log")
 	switch agent {
 	case "claude":
 		exe, err := FindClaude()
 		if err != nil {
 			return "", 0, err
 		}
-		pid, err = client.DetachIn(exe, dir, logPath, []string{"CLAUDE_CODE_ENTRYPOINT=sdk-cli"}, "-p", prompt)
+		pid, err = client.DetachIn(exe, dir, promptPath, logPath, []string{"CLAUDE_CODE_ENTRYPOINT=sdk-cli"}, "-p")
 		return logPath, pid, err
 	case "codex":
 		exe, err := FindCodex()
 		if err != nil {
 			return "", 0, err
 		}
-		pid, err = client.DetachIn(exe, dir, logPath, nil, "exec", "-C", dir, prompt)
+		pid, err = client.DetachIn(exe, dir, promptPath, logPath, nil, "exec", "-C", dir, "-")
 		return logPath, pid, err
 	default:
 		return "", 0, errors.New(i18n.T("unsupported local spawn agent: ", "不支持本地启动的 agent：") + agent)

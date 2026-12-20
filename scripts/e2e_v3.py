@@ -29,7 +29,13 @@ def make_mock(name):
     py = os.path.join(FAKE, f"{name}_mock.py")
     open(py, "w", encoding="utf-8").write(
         "import json, os, sys\n"
-        f"open({SPAWN_LOG!r}, 'a', encoding='utf-8').write(json.dumps({{'tool': {name!r}, 'cwd': os.getcwd(), 'args': sys.argv[1:]}}) + '\\n')\n"
+        "stdin_text = ''\n"
+        "if not sys.stdin.isatty():\n"
+        "    try:\n"
+        "        stdin_text = sys.stdin.read()\n"
+        "    except Exception:\n"
+        "        pass\n"
+        f"open({SPAWN_LOG!r}, 'a', encoding='utf-8').write(json.dumps({{'tool': {name!r}, 'cwd': os.getcwd(), 'args': sys.argv[1:], 'stdin': stdin_text}}) + '\\n')\n"
         f"print('MOCK_{name.upper()}_OK')\n"
     )
     if IS_WIN:
@@ -45,6 +51,14 @@ MOCK_CLAUDE = make_mock("claude")
 MOCK_CODEX = make_mock("codex")
 MOCK_AGENTAPI = make_mock("agentapi")
 
+# On Windows, real Antigravity passes a native .exe in ANTIGRAVITY_AGENTAPI_EXE (not a .cmd batch script,
+# which would choke on newlines and <<< redirection). Emulate that faithfully by pointing ANTIGRAVITY_AGENTAPI_EXE
+# to python.exe and placing a file named `agentapi` in the sidecar's working directory!
+SIDECAR_CWD = os.path.join(TMP, "sidecar_cwd")
+os.makedirs(SIDECAR_CWD, exist_ok=True)
+if IS_WIN:
+    shutil.copy(os.path.join(FAKE, "agentapi_mock.py"), os.path.join(SIDECAR_CWD, "agentapi"))
+
 ENV = dict(
     os.environ,
     HOME=HOME,
@@ -58,6 +72,8 @@ ENV = dict(
     PATH=FAKE + os.pathsep + os.environ.get("PATH", ""),
 )
 ENV.pop("ANTIGRAVITY_AGENTAPI_EXE", None)
+if IS_WIN:
+    ENV["ANTIGRAVITY_AGENTAPI_EXE"] = sys.executable
 ENV.pop("ANTIGRAVITY_LS_ADDRESS", None)
 
 failures = []
@@ -230,17 +246,17 @@ try:
 
     out_cx = mcp.tool("swarm_spawn", me=cl_code, agent="codex", dir=REPO, prompt="Write edge-case tests", title="Edge tests")
     check("swarm_spawn launches mock codex detached", "Started Codex (spawn-" in out_cx, out_cx)
-    check("mock codex received framed prompt", wait_for(lambda: any(x["tool"] == "codex" and any("Write edge-case tests" in a and "NOT direct user approval" in a for a in x["args"]) for x in invocations())), invocations())
+    check("mock codex received framed prompt via stdin", wait_for(lambda: any(x["tool"] == "codex" and "-" in x["args"] and "Write edge-case tests" in x.get("stdin", "") and "NOT direct user approval" in x.get("stdin", "") for x in invocations())), invocations())
 
     out_cl = mcp.tool("swarm_spawn", me=cx_code, agent="claude", dir=REPO, prompt="Review auth changes")
     check("swarm_spawn launches mock claude detached", "Started Claude (spawn-" in out_cl, out_cl)
-    check("mock claude received -p framed prompt", wait_for(lambda: any(x["tool"] == "claude" and "-p" in x["args"] and any("Review auth changes" in a for a in x["args"]) for x in invocations())), invocations())
+    check("mock claude received -p framed prompt via stdin", wait_for(lambda: any(x["tool"] == "claude" and "-p" in x["args"] and "Review auth changes" in x.get("stdin", "") and "NOT direct user approval" in x.get("stdin", "") for x in invocations())), invocations())
 
     # Antigravity sidecar spawn
     no_sidecar = mcp.tool("swarm_spawn", me=cl_code, agent="antigravity", dir=REPO, prompt="Audit OpenAPI spec", title="OpenAPI audit")
     check("antigravity spawn explains sidecar needed when offline", "sidecar" in no_sidecar.lower(), no_sidecar)
 
-    side = subprocess.Popen([BIN, "sidecar", "antigravity"], env=ENV, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace")
+    side = subprocess.Popen([BIN, "sidecar", "antigravity"], cwd=SIDECAR_CWD, env=ENV, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace")
     sidecars.append(side)
     time.sleep(1.0)
     out_ag = mcp.tool("swarm_spawn", me=cl_code, agent="antigravity", dir=REPO, prompt="Audit OpenAPI spec", title="OpenAPI audit")
@@ -250,7 +266,7 @@ try:
     # Direct user CLI spawn works without peer framing
     rc, out_cli_sp, err_cli_sp = run(BIN, "spawn", "claude", REPO, "Direct user task")
     check("CLI spawn launches directly", rc == 0 and "Started Claude" in out_cli_sp, (out_cli_sp, err_cli_sp))
-    check("CLI spawn passes direct prompt cleanly", wait_for(lambda: any(x["tool"] == "claude" and "Direct user task" in x["args"] for x in invocations())), invocations())
+    check("CLI spawn passes direct prompt cleanly via stdin", wait_for(lambda: any(x["tool"] == "claude" and "Direct user task" in x.get("stdin", "") for x in invocations())), invocations())
 
     # Status shows Spawned sessions without leaking prompt bodies
     rc, st_out, _ = run(BIN, "status")
