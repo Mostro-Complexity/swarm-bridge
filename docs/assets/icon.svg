@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <title>Swarm Bridge</title>
+  <defs>
+    <linearGradient id="sb-tile" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#6D5BFF"/>
+      <stop offset=".55" stop-color="#3B82F6"/>
+      <stop offset="1" stop-color="#14C8D9"/>
+    </linearGradient>
+    <radialGradient id="sb-glow" cx=".28" cy=".16" r=".9">
+      <stop offset="0" stop-color="#fff" stop-opacity=".36"/>
+      <stop offset=".6" stop-color="#fff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="sb-rim" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff" stop-opacity=".45"/>
+      <stop offset=".3" stop-color="#fff" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="sb-shadow" x="-20%" y="-20%" width="140%" height="150%">
+      <feDropShadow dx="0" dy="14" stdDeviation="18" flood-color="#1E1B4B" flood-opacity=".28"/>
+    </filter>
+  </defs>
+  <rect x="64" y="64" width="896" height="896" rx="216" fill="url(#sb-tile)"/>
+  <rect x="64" y="64" width="896" height="896" rx="216" fill="url(#sb-glow)"/>
+  <rect x="66" y="66" width="892" height="892" rx="214" fill="none" stroke="url(#sb-rim)" stroke-width="4"/>
+  <g filter="url(#sb-shadow)">
+    <path d="M262 684A250 250 0 0 1 762 684" fill="none" stroke="#fff" stroke-width="76" stroke-linecap="round"/>
+    <circle cx="262" cy="684" r="78" fill="#fff"/>
+    <circle cx="762" cy="684" r="78" fill="#fff"/>
+    <circle cx="512" cy="434" r="92" fill="#fff"/>
+  </g>
+  <circle cx="512" cy="434" r="40" fill="#3B82F6"/>
+</svg>

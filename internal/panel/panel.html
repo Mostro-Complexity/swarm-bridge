@@ -2,73 +2,676 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
 <title>Swarm Bridge</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1024 1024'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%236D5BFF'/%3E%3Cstop offset='.55' stop-color='%233B82F6'/%3E%3Cstop offset='1' stop-color='%2314C8D9'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x='64' y='64' width='896' height='896' rx='216' fill='url(%23g)'/%3E%3Cpath d='M262 684A250 250 0 0 1 762 684' fill='none' stroke='%23fff' stroke-width='76' stroke-linecap='round'/%3E%3Ccircle cx='262' cy='684' r='78' fill='%23fff'/%3E%3Ccircle cx='762' cy='684' r='78' fill='%23fff'/%3E%3Ccircle cx='512' cy='434' r='92' fill='%23fff'/%3E%3Ccircle cx='512' cy='434' r='40' fill='%233B82F6'/%3E%3C/svg%3E">
 <style>
-:root{color-scheme:light dark;--line:color-mix(in srgb,CanvasText 15%,Canvas);--dim:color-mix(in srgb,CanvasText 60%,Canvas)}
-body{font:14px/1.5 system-ui,sans-serif;margin:0 auto;max-width:900px;padding:16px;background:Canvas;color:CanvasText}
-header{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
-h1{font-size:18px;margin:0;flex:1}
-h2{font-size:15px;margin:24px 0 8px}
-button{font:inherit;padding:4px 12px;cursor:pointer;border:1px solid var(--line);border-radius:6px;background:transparent;color:inherit}
-.item{border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:8px 0;overflow-wrap:anywhere}
-.dim{color:var(--dim)}
-.text{white-space:pre-wrap;margin-top:4px}
-.hidden{display:none}
-#warn{color:#c33;font-weight:600}
+:root{
+  --font:"Segoe UI Variable Text","Segoe UI Variable","Segoe UI",system-ui,-apple-system,"Microsoft YaHei UI","PingFang SC","Noto Sans CJK SC",sans-serif;
+  --font-display:"Segoe UI Variable Display","Segoe UI Variable","Segoe UI",system-ui,-apple-system,"Microsoft YaHei UI","PingFang SC",sans-serif;
+  --mono:"Cascadia Code","Cascadia Mono",Consolas,"SFMono-Regular",Menlo,monospace;
+  --ease:cubic-bezier(0,0,0,1);
+  --ease-io:cubic-bezier(.55,0,0,1);
+  --r-sm:4px;--r:8px;--r-lg:12px;
+  --claude:#D97757;--codex:#10A37F;--agy:#4C8DF6;--other:#8B8BA7;
+}
+:root,[data-theme=light]{
+  --base:#EEF0F6;
+  --tint-a:rgba(99,102,241,.16);--tint-b:rgba(20,200,217,.13);
+  --pane:rgba(255,255,255,.0);
+  --layer:rgba(255,255,255,.62);
+  --layer-border:rgba(0,0,0,.06);
+  --card:rgba(255,255,255,.78);
+  --card-hover:rgba(255,255,255,.95);
+  --card-border:rgba(0,0,0,.07);
+  --card-shadow:0 1px 2px rgba(0,0,0,.04);
+  --subtle:rgba(0,0,0,.037);
+  --subtle-2:rgba(0,0,0,.06);
+  --divider:rgba(0,0,0,.08);
+  --text:rgba(0,0,0,.9);--text-2:rgba(0,0,0,.62);--text-3:rgba(0,0,0,.45);
+  --accent:#4458E8;--accent-2:#3346d3;--accent-fg:#fff;--accent-soft:rgba(68,88,232,.1);
+  --ok:#0F7B0F;--ok-soft:rgba(15,123,15,.1);
+  --warn:#9D5D00;--warn-bg:#FFF4CE;--warn-border:rgba(157,93,0,.2);
+  --bad:#C42B1C;--bad-bg:#FDE7E9;--bad-soft:rgba(196,43,28,.1);
+  --toggle-off:rgba(0,0,0,.45);
+  --chip:rgba(0,0,0,.045);
+}
+[data-theme=dark]{
+  --base:#16181F;
+  --tint-a:rgba(109,91,255,.20);--tint-b:rgba(20,200,217,.12);
+  --layer:rgba(255,255,255,.035);
+  --layer-border:rgba(255,255,255,.06);
+  --card:rgba(255,255,255,.05);
+  --card-hover:rgba(255,255,255,.08);
+  --card-border:rgba(255,255,255,.07);
+  --card-shadow:0 1px 2px rgba(0,0,0,.25);
+  --subtle:rgba(255,255,255,.06);
+  --subtle-2:rgba(255,255,255,.09);
+  --divider:rgba(255,255,255,.08);
+  --text:#fff;--text-2:rgba(255,255,255,.74);--text-3:rgba(255,255,255,.5);
+  --accent:#8EA2FF;--accent-2:#a9b8ff;--accent-fg:#0c1033;--accent-soft:rgba(142,162,255,.14);
+  --ok:#6CCB5F;--ok-soft:rgba(108,203,95,.13);
+  --warn:#FCE100;--warn-bg:rgba(67,53,25,.85);--warn-border:rgba(252,225,0,.18);
+  --bad:#FF99A4;--bad-bg:rgba(68,39,38,.88);--bad-soft:rgba(255,153,164,.13);
+  --toggle-off:rgba(255,255,255,.6);
+  --chip:rgba(255,255,255,.07);
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;font:14px/20px var(--font);color:var(--text);background:var(--base);-webkit-font-smoothing:antialiased;overflow:hidden}
+body::before{content:"";position:fixed;inset:-20%;z-index:-1;pointer-events:none;
+  background:radial-gradient(40% 45% at 18% 12%,var(--tint-a),transparent 70%),radial-gradient(45% 50% at 88% 92%,var(--tint-b),transparent 70%);
+  filter:blur(20px)}
+button{font:inherit;color:inherit}
+svg.i{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.app{display:grid;grid-template-columns:var(--nav-w,288px) 1fr;grid-template-rows:48px 1fr;height:100%;transition:grid-template-columns .25s var(--ease)}
+/* Title bar */
+.titlebar{grid-column:1/3;display:flex;align-items:center;gap:12px;padding:0 12px 0 16px}
+.brand{display:flex;align-items:center;gap:12px;min-width:0}
+.brand svg{width:20px;height:20px;flex:none}
+.brand b{font-weight:400;font-size:12px;letter-spacing:.01em;white-space:nowrap}
+.brand .ver{font-size:11px;color:var(--text-3)}
+.titlebar .spacer{flex:1}
+.tb-btn{display:inline-flex;align-items:center;gap:8px;height:32px;padding:0 12px;border-radius:var(--r-sm);border:1px solid transparent;background:transparent;cursor:pointer;color:var(--text-2);font-size:12px;transition:background .12s,color .12s}
+.tb-btn:hover{background:var(--subtle);color:var(--text)}
+.tb-btn:active{background:var(--subtle-2)}
+.live{display:inline-flex;align-items:center;gap:8px;font-size:12px;color:var(--text-3);padding:0 8px}
+.live i{width:6px;height:6px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 0 var(--ok);animation:beat 2.4s var(--ease) infinite}
+.live.off i{background:var(--bad);animation:none}
+@keyframes beat{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--ok) 55%,transparent)}70%{box-shadow:0 0 0 6px transparent}100%{box-shadow:0 0 0 0 transparent}}
+/* Navigation */
+nav{position:relative;padding:4px 4px 12px;display:flex;flex-direction:column;gap:4px;overflow:hidden auto}
+.nav-item{position:relative;display:flex;align-items:center;gap:14px;height:36px;padding:0 12px;margin:0 4px;border-radius:var(--r-sm);border:0;background:transparent;color:var(--text);cursor:pointer;text-align:left;white-space:nowrap;transition:background .12s}
+.nav-item:hover{background:var(--subtle)}
+.nav-item:active{background:var(--subtle-2)}
+.nav-item.sel{background:var(--subtle)}
+.nav-item svg.i{width:18px;height:18px}
+.nav-item .badge{margin-left:auto;min-width:16px;height:16px;padding:0 5px;border-radius:8px;background:var(--accent);color:var(--accent-fg);font-size:10px;line-height:16px;text-align:center;font-weight:600;transform:scale(0);transition:transform .3s var(--ease)}
+.nav-item .badge.on{transform:scale(1)}
+.nav-sep{height:1px;background:var(--divider);margin:8px 16px}
+.nav-ind{position:absolute;left:8px;width:3px;height:16px;border-radius:2px;background:var(--accent);transition:top .3s var(--ease-io),height .3s var(--ease-io);pointer-events:none}
+.nav-bottom{margin-top:auto;display:flex;flex-direction:column}
+/* Content layer */
+main{position:relative;background:var(--layer);border:1px solid var(--layer-border);border-right:0;border-bottom:0;border-radius:var(--r) 0 0 0;overflow:hidden auto;scroll-behavior:smooth}
+.page{max-width:1040px;margin:0 auto;padding:32px 40px 56px;display:none}
+.page.on{display:block;animation:enter .42s var(--ease) both}
+@keyframes enter{from{opacity:0;transform:translateY(28px)}to{opacity:1;transform:none}}
+h1{font:600 28px/36px var(--font-display);margin:0 0 4px;letter-spacing:-.01em}
+.lead{color:var(--text-2);margin:0 0 28px}
+h2{font:600 14px/20px var(--font);margin:28px 0 8px;display:flex;align-items:center;gap:8px}
+h2 .count{font-weight:400;color:var(--text-3)}
+/* Cards */
+.card{position:relative;background:var(--card);border:1px solid var(--card-border);border-radius:var(--r);box-shadow:var(--card-shadow);transition:background .15s,border-color .15s,transform .15s}
+.stack{display:flex;flex-direction:column;gap:4px}
+.row{display:flex;align-items:center;gap:16px;padding:14px 16px;min-height:68px}
+.row:hover{background:var(--card-hover)}
+.row .grow{flex:1;min-width:0}
+.t1{font-size:14px;line-height:20px;overflow-wrap:anywhere}
+.t2{font-size:12px;line-height:16px;color:var(--text-2);overflow-wrap:anywhere}
+.t3{font-size:12px;line-height:16px;color:var(--text-3);overflow-wrap:anywhere}
+.mono{font-family:var(--mono);font-size:12px}
+.icon-box{width:40px;height:40px;border-radius:var(--r);display:grid;place-items:center;flex:none;background:var(--subtle);color:var(--text-2)}
+.icon-box svg.i{width:20px;height:20px}
+/* Hero */
+.hero{display:flex;align-items:center;gap:20px;padding:20px 20px 20px 24px;overflow:hidden}
+.hero::after{content:"";position:absolute;right:-60px;top:-80px;width:280px;height:280px;border-radius:50%;background:radial-gradient(closest-side,var(--accent-soft),transparent);pointer-events:none;transition:opacity .4s}
+.hero.paused::after{opacity:0}
+.hero .shield{width:56px;height:56px;border-radius:14px;display:grid;place-items:center;flex:none;color:#fff;background:linear-gradient(135deg,#6D5BFF,#3B82F6 55%,#14C8D9);box-shadow:0 6px 18px -6px rgba(59,130,246,.6);transition:filter .4s,box-shadow .4s}
+.hero.paused .shield{filter:grayscale(1) brightness(.9);box-shadow:none}
+.hero .shield svg.i{width:28px;height:28px;stroke-width:1.6}
+.hero .title{font:600 20px/28px var(--font-display)}
+.hero .sub{color:var(--text-2);margin-top:2px}
+/* Toggle switch (Fluent) */
+.toggle{display:inline-flex;align-items:center;gap:12px;cursor:pointer;user-select:none;border:0;background:none;padding:6px 0}
+.toggle .lbl{min-width:28px;text-align:right;color:var(--text)}
+.toggle .track{position:relative;width:40px;height:20px;border-radius:10px;border:1px solid var(--toggle-off);background:transparent;transition:background .2s,border-color .2s}
+.toggle .knob{position:absolute;top:3px;left:3px;width:12px;height:12px;border-radius:6px;background:var(--toggle-off);transition:left .25s var(--ease-io),width .15s var(--ease),background .2s}
+.toggle:hover .knob{width:14px;height:14px;top:2px}
+.toggle:active .knob{width:17px}
+.toggle.on .track{background:var(--accent);border-color:var(--accent)}
+.toggle.on .knob{left:23px;background:var(--accent-fg)}
+.toggle.on:hover .knob{left:22px}
+.toggle.on:active .knob{left:19px}
+.toggle:disabled{opacity:.45;cursor:default}
+/* Stats */
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:8px}
+.stat{padding:16px 18px}
+.stat .k{display:flex;align-items:center;gap:8px;color:var(--text-2);font-size:12px}
+.stat .k svg.i{width:16px;height:16px}
+.stat .v{font:600 30px/40px var(--font-display);margin-top:6px;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.stat .bar{position:absolute;left:18px;right:18px;bottom:0;height:2px;border-radius:2px 2px 0 0;opacity:.85}
+/* Avatar */
+.av{position:relative;width:40px;height:40px;border-radius:10px;display:grid;place-items:center;flex:none;color:#fff}
+.av svg{width:22px;height:22px;fill:none;stroke:#fff;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.av.claude{background:linear-gradient(140deg,#E8916F,#C9643F)}
+.av.codex{background:linear-gradient(140deg,#22B58F,#0B7F62)}
+.av.agy{background:linear-gradient(140deg,#6FA6FF,#3569E0)}
+.av.other{background:linear-gradient(140deg,#A3A3BD,#6E6E8A)}
+.av.sm{width:24px;height:24px;border-radius:6px}
+.av.sm svg{width:14px;height:14px;stroke-width:2.2}
+.av .dot{position:absolute;right:-3px;bottom:-3px;width:12px;height:12px;border-radius:50%;border:2px solid var(--base);background:var(--text-3)}
+.av .dot.running{background:var(--ok)}
+.av .dot.running::after{content:"";position:absolute;inset:-2px;border-radius:50%;border:2px solid var(--ok);animation:ping 1.8s var(--ease) infinite}
+.av .dot.waiting{background:#F7B500}
+.av .dot.idle{background:var(--accent)}
+@keyframes ping{from{transform:scale(.8);opacity:.9}to{transform:scale(2.1);opacity:0}}
+/* Pills & chips */
+.pill{display:inline-flex;align-items:center;gap:6px;height:22px;padding:0 9px;border-radius:11px;font-size:12px;white-space:nowrap;background:var(--chip);color:var(--text-2)}
+.pill.ok{background:var(--ok-soft);color:var(--ok)}
+.pill.warn{background:color-mix(in srgb,#F7B500 16%,transparent);color:var(--warn)}
+.pill.bad{background:var(--bad-soft);color:var(--bad)}
+.pill.acc{background:var(--accent-soft);color:var(--accent)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chip{display:inline-flex;align-items:center;gap:6px;max-width:100%;height:24px;padding:0 8px;border-radius:var(--r-sm);background:var(--chip);font:12px/24px var(--mono);color:var(--text-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chip svg.i{width:12px;height:12px}
+.meta{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;margin-top:2px}
+.meta span{display:inline-flex;align-items:center;gap:5px}
+.meta svg.i{width:12px;height:12px}
+/* Message bubbles */
+.msg{padding:14px 16px}
+.msg .head{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.msg .who{display:flex;align-items:center;gap:8px;min-width:0}
+.msg .arrow{color:var(--text-3)}
+.msg .head .pill{margin-left:auto}
+.bubble{margin:10px 0 0 34px;padding:10px 14px;border-radius:2px var(--r-lg) var(--r-lg) var(--r-lg);background:var(--subtle);white-space:pre-wrap;overflow-wrap:anywhere;line-height:21px}
+.msg .foot{margin:8px 0 0 34px}
+/* Timeline */
+.tl{position:relative;padding:6px 0}
+.tl-item{position:relative;display:flex;gap:14px;padding:10px 16px 10px 16px;align-items:flex-start}
+.tl-item:hover{background:var(--card-hover)}
+.tl-ic{position:relative;z-index:1;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;flex:none;background:var(--subtle-2);color:var(--text-2)}
+.tl-ic svg.i{width:14px;height:14px;stroke-width:1.8}
+.tl-ic.block{background:var(--bad-soft);color:var(--bad)}
+.tl-ic.send{background:var(--accent-soft);color:var(--accent)}
+.tl-ic.override{background:color-mix(in srgb,#F7B500 18%,transparent);color:var(--warn)}
+.tl-ic.spawn{background:color-mix(in srgb,#A855F7 16%,transparent);color:#A855F7}
+.tl-ic.ok{background:var(--ok-soft);color:var(--ok)}
+.tl-item:not(:last-child)::before{content:"";position:absolute;left:29px;top:38px;bottom:-10px;width:2px;background:var(--divider);border-radius:1px}
+.tl-item .when{margin-left:auto;padding-left:12px;white-space:nowrap}
+/* Segmented / filters */
+.seg{display:inline-flex;gap:2px;padding:2px;border-radius:var(--r);background:var(--subtle);border:1px solid var(--card-border)}
+.seg button{position:relative;height:28px;padding:0 14px;border:0;border-radius:6px;background:transparent;cursor:pointer;color:var(--text-2);font-size:13px;transition:color .15s,background .15s}
+.seg button:hover{color:var(--text)}
+.seg button.sel{background:var(--card-hover);color:var(--text);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 12px;flex-wrap:wrap}
+/* InfoBar */
+.infobar{display:none;align-items:center;gap:12px;margin:0 0 16px;padding:12px 16px;border-radius:var(--r);border:1px solid;animation:drop .35s var(--ease) both}
+.infobar.on{display:flex}
+.infobar.warn{background:var(--warn-bg);border-color:var(--warn-border)}
+.infobar.warn .ic{color:var(--warn)}
+.infobar.bad{background:var(--bad-bg);border-color:var(--bad-soft)}
+.infobar.bad .ic{color:var(--bad)}
+.infobar .ic{display:grid;place-items:center}
+.infobar svg.i{width:18px;height:18px;stroke-width:1.8}
+.infobar b{font-weight:600}
+@keyframes drop{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}
+/* Empty */
+.empty{display:flex;flex-direction:column;align-items:center;gap:10px;padding:36px 16px;color:var(--text-3);text-align:center}
+.empty svg.i{width:32px;height:32px;stroke-width:1.2;opacity:.7}
+/* Settings */
+.set-row{display:flex;align-items:center;gap:16px;padding:16px;min-height:68px}
+.set-row .grow{flex:1;min-width:0}
+.dirs{display:flex;flex-direction:column;align-items:flex-start;gap:6px;margin-top:8px}
+code{font-family:var(--mono);font-size:12px;padding:1px 6px;border-radius:4px;background:var(--chip)}
+a{color:var(--accent);text-decoration:none}
+a:hover{text-decoration:underline}
+/* Item enter/exit animations */
+.enter{animation:item-in .5s var(--ease) both;animation-delay:calc(var(--i,0) * 40ms)}
+@keyframes item-in{from{opacity:0;transform:translateY(12px) scale(.99)}to{opacity:1;transform:none}}
+.flash{animation:flash 1.4s var(--ease)}
+@keyframes flash{0%{box-shadow:0 0 0 2px var(--accent)}100%{box-shadow:var(--card-shadow)}}
+.hidden{display:none!important}
+.grid2{display:grid;grid-template-columns:1.35fr 1fr;gap:20px}
+.grid2>div{min-width:0}
+/* Responsive */
+@media (max-width:1100px){.grid2{grid-template-columns:1fr}}
+@media (max-width:900px){
+  .app{--nav-w:56px}
+  .nav-item .txt,.nav-item .badge,.brand b,.brand .ver{display:none}
+  .nav-item{justify-content:center;padding:0;margin:0 6px}
+  .nav-ind{left:7px}
+  .stats{grid-template-columns:repeat(2,1fr)}
+  .page{padding:24px 20px 40px}
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
-<header>
-  <h1>Swarm Bridge</h1>
-  <span id="warn"></span>
-  <button id="langBtn" type="button">中文</button>
-  <button id="toggle" type="button" disabled>Pause</button>
-</header>
-<h2 id="hSessions">Sessions</h2><div id="sessions"></div>
-<h2 id="hMessages">Messages</h2><div id="messages"></div>
-<div id="spawnsWrap" class="hidden"><h2 id="hSpawns">Spawned Sessions</h2><div id="spawns"></div></div>
-<h2 id="hHistory">History</h2><div id="history"></div>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="logo" viewBox="0 0 1024 1024">
+    <defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6D5BFF"/><stop offset=".55" stop-color="#3B82F6"/><stop offset="1" stop-color="#14C8D9"/></linearGradient></defs>
+    <rect x="64" y="64" width="896" height="896" rx="216" fill="url(#lg)"/>
+    <path d="M262 684A250 250 0 0 1 762 684" fill="none" stroke="#fff" stroke-width="76" stroke-linecap="round"/>
+    <circle cx="262" cy="684" r="78" fill="#fff"/><circle cx="762" cy="684" r="78" fill="#fff"/><circle cx="512" cy="434" r="92" fill="#fff"/><circle cx="512" cy="434" r="40" fill="#3B82F6"/>
+  </symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M3.5 10.5 12 3.8l8.5 6.7V19a1.5 1.5 0 0 1-1.5 1.5h-4v-6h-6v6H5A1.5 1.5 0 0 1 3.5 19z"/></symbol>
+  <symbol id="i-agents" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="m7 9 2.5 2L7 13M12 13h4M8 20.5h8"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M20.5 12a8 8 0 0 1-11.6 7.1L3.5 20.5l1.4-5A8 8 0 1 1 20.5 12z"/><path d="M8.5 10.5h7M8.5 13.5h4.5"/></symbol>
+  <symbol id="i-activity" viewBox="0 0 24 24"><path d="M3 12h4l2.5-6 5 12 2.5-6h4"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H9a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V9a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 2.8 4.5 5.6v5.6c0 4.7 3.2 8.6 7.5 10 4.3-1.4 7.5-5.3 7.5-10V5.6z"/><path d="m8.8 12 2.3 2.3 4.3-4.6"/></symbol>
+  <symbol id="i-shield-x" viewBox="0 0 24 24"><path d="M12 2.8 4.5 5.6v5.6c0 4.7 3.2 8.6 7.5 10 4.3-1.4 7.5-5.3 7.5-10V5.6z"/><path d="m9.5 9.5 5 5m0-5-5 5"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4.5" y="10.5" width="15" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24"><path d="M21 3 10 14M21 3l-6.5 18-4-7.5L3 9.5z"/></symbol>
+  <symbol id="i-key" viewBox="0 0 24 24"><circle cx="7.5" cy="15.5" r="4"/><path d="m10.5 12.5 9-9M16 7l2.5 2.5M14 9l2 2"/></symbol>
+  <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M18 6l-2.5 2.5M8.5 15.5 6 18"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3.5 7A1.5 1.5 0 0 1 5 5.5h4l2 2h8A1.5 1.5 0 0 1 20.5 9v9a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 18z"/></symbol>
+  <symbol id="i-branch" viewBox="0 0 24 24"><circle cx="6" cy="5.5" r="2"/><circle cx="6" cy="18.5" r="2"/><circle cx="18" cy="8" r="2"/><path d="M6 7.5v9M18 10c0 4-6 3-11 6.5"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
+  <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r=".8"/></symbol>
+  <symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 3.5 2.8 19.5h18.4z"/><path d="M12 10v4.5M12 17.2v.1"/></symbol>
+  <symbol id="i-plug" viewBox="0 0 24 24"><path d="M9 3v5M15 3v5M6.5 8h11v3a5.5 5.5 0 0 1-11 0zM12 16.5V21"/></symbol>
+  <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.5 2.6 3.5 5.5 3.5 8.5s-1 5.9-3.5 8.5c-2.5-2.6-3.5-5.5-3.5-8.5s1-5.9 3.5-8.5z"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M18.7 5.3l-1.4 1.4M6.7 17.3l-1.4 1.4"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.8v.1"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-rocket" viewBox="0 0 24 24"><path d="M14 4.5c3-1.5 5.5-1 5.5-1s.5 2.5-1 5.5l-6 6-4.5-4.5z"/><path d="M8 10.5 4.5 10l2.5-3h4M13.5 16l.5 3.5 3-2.5v-4M6.5 15.5c-1.5.5-2.5 2.5-2.5 4.5 2 0 4-1 4.5-2.5"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><rect x="6.5" y="5" width="3.5" height="14" rx="1"/><rect x="14" y="5" width="3.5" height="14" rx="1"/></symbol>
+  <symbol id="a-claude" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16M6.4 6.4l11.2 11.2M17.6 6.4 6.4 17.6"/></symbol>
+  <symbol id="a-codex" viewBox="0 0 24 24"><path d="m5 7.5 4.5 4.5L5 16.5M12 17h7"/></symbol>
+  <symbol id="a-agy" viewBox="0 0 24 24"><path d="M5 19 12 5l7 14M8.5 13.5h7"/></symbol>
+  <symbol id="a-other" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/></symbol>
+</svg>
+
+<div class="app">
+  <header class="titlebar">
+    <div class="brand"><svg viewBox="0 0 1024 1024"><use href="#logo"/></svg><b>Swarm Bridge</b><span class="ver" id="ver"></span></div>
+    <div class="spacer"></div>
+    <span class="live" id="live"><i></i><span id="liveTxt"></span></span>
+    <button class="tb-btn" id="themeBtn" type="button" title="Theme"><svg class="i"><use href="#i-sun"/></svg></button>
+    <button class="tb-btn" id="langBtn" type="button"><svg class="i"><use href="#i-globe"/></svg><span id="langTxt">中文</span></button>
+  </header>
+
+  <nav id="nav">
+    <div class="nav-ind" id="navInd"></div>
+    <button class="nav-item sel" data-page="overview" type="button"><svg class="i"><use href="#i-home"/></svg><span class="txt" data-l="overview"></span></button>
+    <button class="nav-item" data-page="sessions" type="button"><svg class="i"><use href="#i-agents"/></svg><span class="txt" data-l="sessions"></span><span class="badge" id="bSessions"></span></button>
+    <button class="nav-item" data-page="messages" type="button"><svg class="i"><use href="#i-chat"/></svg><span class="txt" data-l="messages"></span><span class="badge" id="bMessages"></span></button>
+    <button class="nav-item" data-page="history" type="button"><svg class="i"><use href="#i-activity"/></svg><span class="txt" data-l="history"></span></button>
+    <div class="nav-bottom">
+      <div class="nav-sep"></div>
+      <button class="nav-item" data-page="settings" type="button"><svg class="i"><use href="#i-settings"/></svg><span class="txt" data-l="settings"></span></button>
+    </div>
+  </nav>
+
+  <main id="main">
+    <!-- Overview -->
+    <section class="page on" id="p-overview">
+      <div class="infobar bad" id="ibDisc"><span class="ic"><svg class="i"><use href="#i-plug"/></svg></span><div><b data-l="discTitle"></b> <span data-l="disconnected"></span></div></div>
+      <div class="infobar warn" id="ibPaused"><span class="ic"><svg class="i"><use href="#i-warn"/></svg></span><div><b data-l="pausedTitle"></b> <span data-l="pausedWarn"></span></div></div>
+      <h1 data-l="overview"></h1>
+      <p class="lead" data-l="overviewLead"></p>
+      <div class="card hero" id="hero">
+        <div class="shield"><svg class="i"><use href="#i-shield" id="heroIc"/></svg></div>
+        <div class="grow" style="flex:1;min-width:0">
+          <div class="title" id="heroTitle"></div>
+          <div class="sub" id="heroSub"></div>
+        </div>
+        <button class="toggle" id="toggle" type="button" disabled role="switch" aria-checked="false"><span class="lbl" id="toggleLbl"></span><span class="track"><span class="knob"></span></span></button>
+      </div>
+      <div class="stats">
+        <div class="card stat"><div class="k"><svg class="i"><use href="#i-agents"/></svg><span data-l="statAgents"></span></div><div class="v" id="sAgents">0</div><div class="bar" style="background:linear-gradient(90deg,#6D5BFF,#3B82F6)"></div></div>
+        <div class="card stat"><div class="k"><svg class="i"><use href="#i-lock"/></svg><span data-l="statFiles"></span></div><div class="v" id="sFiles">0</div><div class="bar" style="background:linear-gradient(90deg,#F59E0B,#F97316)"></div></div>
+        <div class="card stat"><div class="k"><svg class="i"><use href="#i-chat"/></svg><span data-l="statMsgs"></span></div><div class="v" id="sMsgs">0</div><div class="bar" style="background:linear-gradient(90deg,#14C8D9,#3B82F6)"></div></div>
+        <div class="card stat"><div class="k"><svg class="i"><use href="#i-shield"/></svg><span data-l="statBlocks"></span></div><div class="v" id="sBlocks">0</div><div class="bar" style="background:linear-gradient(90deg,#F43F5E,#E11D48)"></div></div>
+      </div>
+      <div class="grid2">
+        <div>
+          <h2><span data-l="activeAgents"></span><span class="count" id="cActive"></span></h2>
+          <div class="stack" id="ovSessions"></div>
+        </div>
+        <div>
+          <h2><span data-l="recent"></span></h2>
+          <div class="card tl" id="ovHistory"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Sessions -->
+    <section class="page" id="p-sessions">
+      <h1 data-l="sessions"></h1>
+      <p class="lead" data-l="sessionsLead"></p>
+      <div class="stack" id="sessions"></div>
+      <div id="spawnsWrap" class="hidden">
+        <h2><span data-l="spawns"></span><span class="count" id="cSpawns"></span></h2>
+        <div class="stack" id="spawns"></div>
+      </div>
+    </section>
+
+    <!-- Messages -->
+    <section class="page" id="p-messages">
+      <h1 data-l="messages"></h1>
+      <p class="lead" data-l="messagesLead"></p>
+      <div class="stack" id="messages"></div>
+    </section>
+
+    <!-- History -->
+    <section class="page" id="p-history">
+      <h1 data-l="history"></h1>
+      <p class="lead" data-l="historyLead"></p>
+      <div class="toolbar"><div class="seg" id="hFilter">
+        <button type="button" class="sel" data-f="all" data-l="fAll"></button>
+        <button type="button" data-f="block" data-l="fBlock"></button>
+        <button type="button" data-f="send" data-l="fSend"></button>
+        <button type="button" data-f="other" data-l="fOther"></button>
+      </div></div>
+      <div class="card tl" id="history"></div>
+    </section>
+
+    <!-- Settings -->
+    <section class="page" id="p-settings">
+      <h1 data-l="settings"></h1>
+      <p class="lead" data-l="settingsLead"></p>
+      <h2 data-l="appearance"></h2>
+      <div class="stack">
+        <div class="card set-row"><div class="icon-box"><svg class="i"><use href="#i-globe"/></svg></div><div class="grow"><div class="t1" data-l="language"></div><div class="t2" data-l="languageDesc"></div></div>
+          <div class="seg" id="langSeg"><button type="button" data-v="en">English</button><button type="button" data-v="zh">中文</button></div></div>
+        <div class="card set-row"><div class="icon-box"><svg class="i"><use href="#i-sun"/></svg></div><div class="grow"><div class="t1" data-l="theme"></div><div class="t2" data-l="themeDesc"></div></div>
+          <div class="seg" id="themeSeg"><button type="button" data-v="system" data-l="tSystem"></button><button type="button" data-v="light" data-l="tLight"></button><button type="button" data-v="dark" data-l="tDark"></button></div></div>
+      </div>
+      <h2 data-l="permissions"></h2>
+      <div class="stack">
+        <div class="card set-row" style="align-items:flex-start"><div class="icon-box"><svg class="i"><use href="#i-eye"/></svg></div><div class="grow"><div class="t1" data-l="shared"></div><div class="t2" id="sharedDesc"></div><div class="dirs" id="sharedDirs"></div></div></div>
+        <div class="card set-row" style="align-items:flex-start"><div class="icon-box"><svg class="i"><use href="#i-rocket"/></svg></div><div class="grow"><div class="t1" data-l="spawnAllowed"></div><div class="t2" id="spawnDesc"></div><div class="dirs" id="spawnDirs"></div></div></div>
+      </div>
+      <h2 data-l="about"></h2>
+      <div class="stack">
+        <div class="card set-row"><div class="icon-box" style="background:none"><svg viewBox="0 0 1024 1024" style="width:40px;height:40px"><use href="#logo"/></svg></div><div class="grow"><div class="t1">Swarm Bridge <span class="t3" id="aboutVer"></span></div><div class="t2" data-l="aboutDesc"></div></div>
+          <a href="https://github.com/Mostro-Complexity/swarm-bridge" target="_blank" rel="noopener noreferrer">GitHub</a></div>
+      </div>
+    </section>
+  </main>
+</div>
+
 <script>
 const token = location.hash.slice(1), $ = id => document.getElementById(id);
 const UI = {
   en: {
-    sessions: "Sessions", messages: "Messages", spawns: "Spawned Sessions", history: "History",
-    none: "None", pause: "Pause", resume: "Resume", langBtn: "中文",
-    pausedWarn: "Guards, messaging, and spawning are paused",
-    disconnected: "Cannot reach Hub. Re-run swarm-bridge panel to reopen.",
-    branch: b => ` (branch ${b})`, goal: g => "Goal: " + g, editing: f => "Editing: " + f,
-    note: n => " (" + n + ")", why: w => " · reason: " + w,
-    state: {running: "running", waiting: "waiting on user", idle: "idle", ended: "ended", inactive: "inactive"},
-    status: {queued: "queued", handed: "queued (waking)", delivered: "delivered", replied: "replied", expired: "expired"},
-    spawnStatus: {queued: "queued", launched: "launched", failed: "failed"},
-    kind: {block: "blocked", "拦下": "blocked", override: "override", "放行": "override", shell_edit: "shell edit", "命令行改动": "shell edit", send: "message", "发消息": "message", wake_failed: "wake failed", "唤醒失败": "wake failed", limit: "rate limit", "达到上限": "rate limit", read: "read transcript", "读对话": "read transcript", spawn: "spawn", "开新会话": "spawn", spawn_failed: "spawn failed", "开新会话失败": "spawn failed", pause: "pause", resume: "resume", share: "share", unshare: "unshare", allow_spawn: "allow-spawn", disallow_spawn: "disallow-spawn"},
+    overview: "Overview", sessions: "Sessions", messages: "Messages", history: "History", settings: "Settings", spawns: "Spawned Sessions",
+    overviewLead: "Everything your coding agents are doing on this machine, in one place.",
+    sessionsLead: "Every Claude Code, Codex and Antigravity session Swarm Bridge can see.",
+    messagesLead: "Questions and replies your agents sent to each other.",
+    historyLead: "Blocked edits, overrides, messages and other coordination events.",
+    settingsLead: "Appearance, permissions and information about this hub.",
+    none: "None", noSessions: "No agent sessions yet. Start Claude Code, Codex or Antigravity and they appear here.",
+    noMessages: "No messages yet. Agents can talk to each other with swarm_send.", noHistory: "Nothing has happened yet.",
+    on: "On", off: "Off", live: "Live", offline: "Offline",
+    heroOn: "Protection is on", heroOff: "Protection is paused",
+    heroOnSub: n => n === 1 ? "Watching 1 active agent for file and Git conflicts." : `Watching ${n} active agents for file and Git conflicts.`,
+    heroOffSub: "File guards, Git guards, messaging and spawning are paused.",
+    pausedTitle: "Paused.", pausedWarn: "Guards, messaging, and spawning are paused",
+    discTitle: "Disconnected.", disconnected: "Cannot reach Hub. Re-run swarm-bridge panel to reopen.",
+    statAgents: "Active agents", statFiles: "Files locked", statMsgs: "Pending messages", statBlocks: "Conflicts prevented",
+    activeAgents: "Active agents", recent: "Recent activity",
+    fAll: "All", fBlock: "Blocked", fSend: "Messages", fOther: "Other",
+    appearance: "Appearance", language: "Language", languageDesc: "Interface language of this panel.",
+    theme: "Theme", themeDesc: "Follow the system or pick light or dark.", tSystem: "System", tLight: "Light", tDark: "Dark",
+    permissions: "Permissions", shared: "Transcript sharing", spawnAllowed: "Session spawning",
+    sharedDesc: "Folders where agents may read each other's recent conversation. Manage with swarm-bridge share / unshare.",
+    spawnDesc: "Folders where agents may launch new agent sessions. Manage with swarm-bridge allow-spawn / disallow-spawn.",
+    offByDefault: "Off everywhere (default)", about: "About",
+    aboutDesc: "Local coordination hub for Claude Code, Codex and Antigravity. Runs only on 127.0.0.1.",
+    editing: "Editing", from: "From", to: "To",
+    branch: b => b, goal: g => g, note: n => " (" + n + ")", why: w => "Reason: " + w,
+    state: {running: "Running", waiting: "Waiting on you", idle: "Idle", ended: "Ended", inactive: "Inactive"},
+    status: {queued: "Queued", handed: "Waking peer", delivered: "Delivered", replied: "Replied", expired: "Expired"},
+    spawnStatus: {queued: "Queued", launched: "Launched", failed: "Failed"},
+    kind: {block: "Blocked", "拦下": "Blocked", override: "Override", "放行": "Override", shell_edit: "Shell edit", "命令行改动": "Shell edit", send: "Message", "发消息": "Message", wake_failed: "Wake failed", "唤醒失败": "Wake failed", limit: "Rate limit", "达到上限": "Rate limit", read: "Read transcript", "读对话": "Read transcript", spawn: "Spawn", "开新会话": "Spawn", spawn_failed: "Spawn failed", "开新会话失败": "Spawn failed", pause: "Paused", resume: "Resumed", share: "Sharing on", unshare: "Sharing off", allow_spawn: "Spawning allowed", disallow_spawn: "Spawning disallowed"},
     ago: s => s < 60 ? "just now" : s < 3600 ? Math.floor(s/60) + "m ago" : s < 172800 ? Math.floor(s/3600) + "h ago" : Math.floor(s/86400) + "d ago"
   },
   zh: {
-    sessions: "会话", messages: "消息", spawns: "新开会话", history: "记录",
-    none: "无", pause: "暂停", resume: "恢复", langBtn: "EN",
-    pausedWarn: "拦截、消息和新开会话已暂停",
-    disconnected: "连不上中枢。重新运行 swarm-bridge panel 打开。",
-    branch: b => `（分支 ${b}）`, goal: g => "目标 " + g, editing: f => "正在改 " + f,
-    note: n => "（" + n + "）", why: w => " · 理由：" + w,
-    state: {running: "运行中", waiting: "等待用户", idle: "空闲", ended: "已结束", inactive: "无活动"},
-    status: {queued: "已排队", handed: "已排队（正在唤醒）", delivered: "已送达", replied: "已回复", expired: "已过期"},
+    overview: "概览", sessions: "会话", messages: "消息", history: "记录", settings: "设置", spawns: "新开会话",
+    overviewLead: "这台电脑上所有编程 AI 在做什么，一页看清。",
+    sessionsLead: "Swarm Bridge 能看到的每一个 Claude Code、Codex、Antigravity 会话。",
+    messagesLead: "AI 之间互相发的提问和回复。",
+    historyLead: "拦下的改动、放行、消息等协同记录。",
+    settingsLead: "外观、权限，以及这个中枢的信息。",
+    none: "无", noSessions: "还没有会话。打开 Claude Code、Codex 或 Antigravity 后会出现在这里。",
+    noMessages: "还没有消息。AI 之间可以用 swarm_send 互相发消息。", noHistory: "暂时还没有记录。",
+    on: "开", off: "关", live: "实时", offline: "离线",
+    heroOn: "保护已开启", heroOff: "保护已暂停",
+    heroOnSub: n => `正在为 ${n} 个活跃的 AI 防止文件和 Git 冲突。`,
+    heroOffSub: "文件拦截、Git 保护、消息和新开会话都已暂停。",
+    pausedTitle: "已暂停。", pausedWarn: "拦截、消息和新开会话已暂停",
+    discTitle: "连接中断。", disconnected: "连不上中枢。重新运行 swarm-bridge panel 打开。",
+    statAgents: "活跃 AI", statFiles: "锁定的文件", statMsgs: "待送达消息", statBlocks: "已避免的冲突",
+    activeAgents: "活跃的 AI", recent: "最近动态",
+    fAll: "全部", fBlock: "拦下", fSend: "消息", fOther: "其他",
+    appearance: "外观", language: "语言", languageDesc: "面板的界面语言。",
+    theme: "主题", themeDesc: "跟随系统，或固定为浅色 / 深色。", tSystem: "跟随系统", tLight: "浅色", tDark: "深色",
+    permissions: "权限", shared: "读取对话", spawnAllowed: "新开会话",
+    sharedDesc: "允许 AI 互相读取近期对话的目录。用 swarm-bridge share / unshare 管理。",
+    spawnDesc: "允许 AI 新开其他 AI 会话的目录。用 swarm-bridge allow-spawn / disallow-spawn 管理。",
+    offByDefault: "全部关闭（默认）", about: "关于",
+    aboutDesc: "Claude Code、Codex、Antigravity 的本地协同中枢，只运行在 127.0.0.1。",
+    editing: "正在改", from: "来自", to: "发给",
+    branch: b => b, goal: g => g, note: n => "（" + n + "）", why: w => "理由：" + w,
+    state: {running: "运行中", waiting: "等待你操作", idle: "空闲", ended: "已结束", inactive: "无活动"},
+    status: {queued: "已排队", handed: "正在唤醒", delivered: "已送达", replied: "已回复", expired: "已过期"},
     spawnStatus: {queued: "等待启动", launched: "已启动", failed: "启动失败"},
     kind: {block: "拦下", "拦下": "拦下", override: "放行", "放行": "放行", shell_edit: "命令行改动", "命令行改动": "命令行改动", send: "发消息", "发消息": "发消息", wake_failed: "唤醒失败", "唤醒失败": "唤醒失败", limit: "达到上限", "达到上限": "达到上限", read: "读对话", "读对话": "读对话", spawn: "开新会话", "开新会话": "开新会话", spawn_failed: "开新会话失败", "开新会话失败": "开新会话失败", pause: "暂停", resume: "恢复", share: "允许读对话", unshare: "取消读对话", allow_spawn: "允许新开会话", disallow_spawn: "禁止新开会话"},
     ago: s => s < 60 ? "刚刚" : s < 3600 ? Math.floor(s/60) + " 分钟前" : s < 172800 ? Math.floor(s/3600) + " 小时前" : Math.floor(s/86400) + " 天前"
   }
 };
+const KIND_CODE = {"拦下": "block", "放行": "override", "命令行改动": "shell_edit", "发消息": "send", "唤醒失败": "wake_failed", "达到上限": "limit", "读对话": "read", "开新会话": "spawn", "开新会话失败": "spawn_failed"};
 let lang = localStorage.getItem("swarm-bridge-lang") || ((navigator.language || "").toLowerCase().startsWith("zh") ? "zh" : "en");
 if (lang !== "zh" && lang !== "en") lang = "en";
-let paused = false, lastData = null;
+let theme = localStorage.getItem("swarm-bridge-theme") || "system";
+let paused = false, lastData = null, page = "overview", filter = "all", connected = true, firstPaint = true;
+const mq = matchMedia("(prefers-color-scheme: dark)");
 
+/* ---------- helpers (peer content is always inserted via textContent) ---------- */
+function h(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+function icon(id, cls) {
+  const s = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  s.setAttribute("class", cls || "i");
+  const u = document.createElementNS("http://www.w3.org/2000/svg", "use");
+  u.setAttribute("href", "#" + id); s.append(u); return s;
+}
+function agentKey(name) {
+  const n = (name || "").toLowerCase();
+  return n.includes("claude") ? "claude" : n.includes("codex") ? "codex" : n.includes("antigravity") ? "agy" : "other";
+}
+function avatar(name, state, small) {
+  const k = agentKey(name), a = h("div", "av " + k + (small ? " sm" : ""));
+  a.append(icon("a-" + k, ""));
+  if (state) a.append(h("i", "dot " + state));
+  return a;
+}
+function pillFor(code, text) {
+  const cls = {running: "ok", replied: "ok", delivered: "ok", launched: "ok", waiting: "warn", queued: "acc", handed: "acc", idle: "acc", failed: "bad", expired: "", ended: "", inactive: ""}[code] ?? "";
+  return h("span", "pill " + cls, text);
+}
+function metaItem(iconId, text, cls) { const s = h("span", cls || ""); s.append(icon(iconId), h("span", "", text)); return s; }
+function base(p) { const parts = (p || "").split(/[\\/]/).filter(Boolean); return parts.length ? parts[parts.length - 1] : p; }
+function shortPath(p) { const parts = (p || "").split(/[\\/]/).filter(Boolean); return parts.length > 3 ? "…/" + parts.slice(-3).join("/") : p; }
+
+/* Keyed list reconciliation: keeps existing nodes (no flicker), animates new ones in. */
+function sync(container, list, key, make, emptyText, emptyIcon) {
+  const old = new Map([...container.children].filter(c => c.dataset.k).map(c => [c.dataset.k, c]));
+  const frag = [];
+  let fresh = 0;
+  (list || []).forEach(item => {
+    const k = key(item), sig = JSON.stringify(item) + lang;
+    let el = old.get(k);
+    if (!el || el.dataset.sig !== sig) {
+      const n = make(item);
+      n.dataset.k = k; n.dataset.sig = sig;
+      if (!el) {
+        n.classList.add("enter");
+        n.style.setProperty("--i", Math.min(fresh++, 8));
+        if (!firstPaint && old.size > 0 && n.classList.contains("card")) n.classList.add("flash"); // a brand-new item arrived live
+      }
+      el = n;
+    }
+    frag.push(el);
+  });
+  if (!frag.length) {
+    const e = h("div", "empty"); e.append(icon(emptyIcon || "i-info"), h("div", "", emptyText || UI[lang].none));
+    container.replaceChildren(e); return;
+  }
+  container.replaceChildren(...frag);
+}
+
+/* ---------- renderers ---------- */
+function sessionCard(s) {
+  const L = UI[lang], code = s.StateCode || "";
+  const c = h("div", "card row");
+  c.style.alignItems = "flex-start";
+  c.append(avatar(s.Agent, code));
+  const g = h("div", "grow");
+  const top = h("div", "");
+  top.style.cssText = "display:flex;align-items:center;gap:8px;flex-wrap:wrap";
+  top.append(h("span", "t1", `${s.Agent} `), h("span", "t3 mono", s.Code), pillFor(code, (code && L.state[code]) || s.State));
+  g.append(top);
+  if (s.Goal) { const gl = h("div", "t1"); gl.style.marginTop = "4px"; gl.textContent = L.goal(s.Goal); g.append(gl); }
+  const meta = h("div", "meta t3");
+  if (s.Cwd) meta.append(metaItem("i-folder", shortPath(s.Cwd)));
+  if (s.Branch) meta.append(metaItem("i-branch", L.branch(s.Branch)));
+  if (s.Env) meta.append(h("span", "", s.Env));
+  meta.append(metaItem("i-clock", typeof s.AgeSecs === "number" ? L.ago(s.AgeSecs) : s.Seen));
+  g.append(meta);
+  if (s.Files && s.Files.length) {
+    const ch = h("div", "chips");
+    s.Files.forEach(f => { const x = h("span", "chip"); x.title = f; x.append(icon("i-lock"), h("span", "", shortPath(f))); ch.append(x); });
+    g.append(ch);
+  }
+  c.append(g);
+  return c;
+}
+function messageCard(m) {
+  const L = UI[lang], st = (m.StatusCode && L.status[m.StatusCode]) || m.Status;
+  const c = h("div", "card msg");
+  const head = h("div", "head");
+  const w1 = h("div", "who"); w1.append(avatar(m.From, null, true), h("span", "t1", m.From));
+  const w2 = h("div", "who"); w2.append(avatar(m.To, null, true), h("span", "t1", m.To));
+  const ar = icon("i-arrow", "i arrow");
+  head.append(w1, ar, w2, pillFor(m.StatusCode, st));
+  c.append(head, h("div", "bubble", m.Text));
+  c.append(h("div", "foot t3", `${m.At} · ${m.ID}${m.Note ? L.note(m.Note) : ""}`));
+  return c;
+}
+function spawnCard(j) {
+  const L = UI[lang], st = (j.StatusCode && L.spawnStatus[j.StatusCode]) || j.Status;
+  const c = h("div", "card row");
+  c.append(avatar(j.Agent, null));
+  const g = h("div", "grow");
+  const top = h("div", ""); top.style.cssText = "display:flex;align-items:center;gap:8px;flex-wrap:wrap";
+  top.append(h("span", "t1", j.Title || j.Agent), pillFor(j.StatusCode, st));
+  g.append(top);
+  const meta = h("div", "meta t3");
+  meta.append(h("span", "", `${L.from} ${j.From}`), metaItem("i-folder", shortPath(j.Dir)), h("span", "", `${j.At} · ${j.ID}${j.Note ? L.note(j.Note) : ""}`));
+  g.append(meta);
+  c.append(g);
+  return c;
+}
+function historyItem(e) {
+  const L = UI[lang], code = e.KindCode || KIND_CODE[e.Kind] || e.Kind;
+  const kind = L.kind[code] || L.kind[e.Kind] || e.Kind;
+  const cls = {block: "block", send: "send", override: "override", spawn: "spawn", resume: "ok", allow_spawn: "spawn", share: "send"}[code] || "";
+  const ic = {block: "i-shield-x", send: "i-send", override: "i-key", spawn: "i-rocket", spawn_failed: "i-rocket", pause: "i-pause", resume: "i-shield", shell_edit: "i-warn", wake_failed: "i-warn", limit: "i-warn", read: "i-eye", share: "i-eye", unshare: "i-eye", allow_spawn: "i-rocket", disallow_spawn: "i-rocket"}[code] || "i-info";
+  const it = h("div", "tl-item");
+  const b = h("div", "tl-ic " + cls); b.append(icon(ic));
+  const g = h("div", "grow"); g.style.minWidth = "0"; g.style.flex = "1";
+  const t = h("div", "t1"); t.append(h("b", "", kind + " "), document.createTextNode(e.Who));
+  g.append(t);
+  if (e.What) g.append(h("div", "t2 mono", e.What));
+  if (e.Why) g.append(h("div", "t3", L.why(e.Why)));
+  it.append(b, g, h("span", "when t3", e.At));
+  return it;
+}
+function histKey(e) { return e.At + "|" + e.KindCode + "|" + e.Who + "|" + e.What + "|" + e.Why; }
+function histGroup(e) { const c = e.KindCode || KIND_CODE[e.Kind] || e.Kind; return c === "block" ? "block" : c === "send" ? "send" : "other"; }
+
+/* Count-up animation for stat numbers */
+function countTo(el, n) {
+  const from = +el.dataset.v || 0; if (from === n && el.textContent !== "") { el.textContent = n; return; }
+  el.dataset.v = n;
+  const t0 = performance.now(), dur = 600;
+  const step = t => { const p = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - p, 3); el.textContent = Math.round(from + (n - from) * e); if (p < 1) requestAnimationFrame(step); };
+  requestAnimationFrame(step);
+}
+
+function render(d) {
+  const L = UI[lang];
+  paused = d.Paused;
+  const sessions = d.Sessions || [], msgs = d.Messages || [], hist = d.History || [], spawns = d.Spawns || [];
+  const active = sessions.filter(s => ["running", "waiting", "idle"].includes(s.StateCode));
+  const files = sessions.reduce((n, s) => n + (s.Files ? s.Files.length : 0), 0);
+  const pending = msgs.filter(m => ["queued", "handed"].includes(m.StatusCode)).length;
+  const blocks = hist.filter(e => (e.KindCode || KIND_CODE[e.Kind]) === "block").length;
+  $("ver").textContent = d.Version ? "v" + d.Version.replace(/^v/, "") : "";
+  $("aboutVer").textContent = $("ver").textContent;
+  // hero + toggle
+  $("hero").classList.toggle("paused", paused);
+  $("heroIc").setAttribute("href", paused ? "#i-pause" : "#i-shield");
+  $("heroTitle").textContent = paused ? L.heroOff : L.heroOn;
+  $("heroSub").textContent = paused ? L.heroOffSub : L.heroOnSub(active.length);
+  $("toggle").disabled = false;
+  $("toggle").classList.toggle("on", !paused);
+  $("toggle").setAttribute("aria-checked", String(!paused));
+  $("toggleLbl").textContent = paused ? L.off : L.on;
+  $("ibPaused").classList.toggle("on", paused);
+  // stats
+  countTo($("sAgents"), active.length); countTo($("sFiles"), files); countTo($("sMsgs"), pending); countTo($("sBlocks"), blocks);
+  $("cActive").textContent = active.length ? String(active.length) : "";
+  badge("bSessions", active.length); badge("bMessages", pending);
+  // lists
+  sync($("ovSessions"), active.slice(0, 6), s => s.Code + s.Agent, sessionCard, L.noSessions, "i-agents");
+  sync($("ovHistory"), hist.slice(0, 7), histKey, historyItem, L.noHistory, "i-activity");
+  sync($("sessions"), sessions, s => s.Code + s.Agent, sessionCard, L.noSessions, "i-agents");
+  sync($("messages"), msgs, m => m.ID, messageCard, L.noMessages, "i-chat");
+  $("spawnsWrap").classList.toggle("hidden", !spawns.length);
+  $("cSpawns").textContent = spawns.length ? String(spawns.length) : "";
+  if (spawns.length) sync($("spawns"), spawns, j => j.ID, spawnCard);
+  sync($("history"), hist.filter(e => filter === "all" || histGroup(e) === filter), histKey, historyItem, L.noHistory, "i-activity");
+  // permissions
+  dirs($("sharedDirs"), d.Shared); dirs($("spawnDirs"), d.SpawnAllowed);
+  firstPaint = false;
+}
+function badge(id, n) { const b = $(id); b.textContent = n > 99 ? "99+" : String(n); b.classList.toggle("on", n > 0); }
+function dirs(box, list) {
+  const L = UI[lang];
+  if (!list || !list.length) { box.replaceChildren(h("span", "pill", L.offByDefault)); return; }
+  box.replaceChildren(...list.map(p => { const c = h("span", "chip"); c.title = p; c.append(icon("i-folder"), h("span", "", p)); return c; }));
+}
+
+/* ---------- chrome: labels, theme, navigation ---------- */
 function applyLabels() {
   const L = UI[lang];
   document.documentElement.lang = lang === "zh" ? "zh-CN" : "en";
-  $("hSessions").textContent = L.sessions;
-  $("hMessages").textContent = L.messages;
-  $("hSpawns").textContent = L.spawns;
-  $("hHistory").textContent = L.history;
-  $("langBtn").textContent = L.langBtn;
-  $("toggle").textContent = paused ? L.resume : L.pause;
+  document.querySelectorAll("[data-l]").forEach(e => { const v = L[e.dataset.l]; if (typeof v === "string") e.textContent = v; });
+  $("sharedDesc").textContent = L.sharedDesc; $("spawnDesc").textContent = L.spawnDesc;
+  $("langTxt").textContent = lang === "zh" ? "EN" : "中文";
+  $("toggleLbl").textContent = paused ? L.off : L.on;
+  $("liveTxt").textContent = connected ? L.live : L.offline;
+  document.querySelectorAll("#langSeg button").forEach(b => b.classList.toggle("sel", b.dataset.v === lang));
+  document.querySelectorAll("#themeSeg button").forEach(b => b.classList.toggle("sel", b.dataset.v === theme));
+  document.querySelectorAll(".nav-item").forEach(b => b.title = L[b.dataset.page] || "");
+  $("themeBtn").title = L.theme;
+}
+function applyTheme() {
+  const t = theme === "system" ? (mq.matches ? "dark" : "light") : theme;
+  document.documentElement.dataset.theme = t;
+  $("themeBtn").replaceChildren(icon(t === "dark" ? "i-moon" : "i-sun"));
+}
+function moveInd() {
+  const sel = document.querySelector(".nav-item.sel"), ind = $("navInd");
+  if (!sel) return;
+  const nav = $("nav").getBoundingClientRect(), r = sel.getBoundingClientRect();
+  ind.style.top = (r.top - nav.top + $("nav").scrollTop + (r.height - 16) / 2) + "px";
+}
+function go(p) {
+  if (p === page) return;
+  page = p;
+  document.querySelectorAll(".nav-item").forEach(b => b.classList.toggle("sel", b.dataset.page === p));
+  document.querySelectorAll(".page").forEach(s => s.classList.remove("on"));
+  void $("main").offsetWidth;
+  $("p-" + p).classList.add("on");
+  $("main").scrollTop = 0;
+  // stretch the selection indicator like Fluent's NavigationView
+  const ind = $("navInd"); ind.style.height = "28px"; moveInd(); setTimeout(() => { ind.style.height = "16px"; moveInd(); }, 160);
 }
 
 async function rpc(op) {
@@ -76,78 +679,45 @@ async function rpc(op) {
   if (!r.ok) throw new Error(r.status);
   return r.json();
 }
-
-// All peer-provided content is inserted strictly via textContent.
-function el(cls, text) { const e = document.createElement("div"); e.className = cls; e.textContent = text; return e; }
-function fill(id, list, make) {
-  const L = UI[lang];
-  $(id).replaceChildren(...(list && list.length ? list.map(make) : [el("dim", L.none)]));
+function setConnected(ok) {
+  connected = ok;
+  $("live").classList.toggle("off", !ok);
+  $("liveTxt").textContent = ok ? UI[lang].live : UI[lang].offline;
+  $("ibDisc").classList.toggle("on", !ok);
+  if (!ok) $("toggle").disabled = true;
 }
-function item(...rows) {
-  const box = el("item", "");
-  for (const [text, cls] of rows) if (text) box.append(el(cls || "", text));
-  return box;
-}
-
-function render(d) {
-  const L = UI[lang];
-  paused = d.Paused;
-  applyLabels();
-  $("toggle").disabled = false;
-  $("warn").textContent = paused ? L.pausedWarn : "";
-  fill("sessions", d.Sessions, s => {
-    const st = (s.StateCode && L.state[s.StateCode]) || s.State;
-    const seen = typeof s.AgeSecs === "number" ? L.ago(s.AgeSecs) : s.Seen;
-    return item(
-      [`${s.Agent} ${s.Code} · ${s.Env} · ${st} · ${seen}`],
-      [s.Cwd && s.Cwd + (s.Branch ? L.branch(s.Branch) : ""), "dim"],
-      [s.Goal && L.goal(s.Goal)],
-      [s.Files && s.Files.length && L.editing(s.Files.join(", ")), "dim"]);
-  });
-  fill("messages", d.Messages, m => {
-    const st = (m.StatusCode && L.status[m.StatusCode]) || m.Status;
-    return item(
-      [`${m.From} → ${m.To}`],
-      [`${m.At} · ${m.ID} · ${st}${m.Note ? L.note(m.Note) : ""}`, "dim"],
-      [m.Text, "text"]);
-  });
-  if (d.Spawns && d.Spawns.length) {
-    $("spawnsWrap").classList.remove("hidden");
-    fill("spawns", d.Spawns, j => {
-      const st = (j.StatusCode && L.spawnStatus[j.StatusCode]) || j.Status;
-      return item(
-        [`${j.From} → ${j.Agent} (${j.Env})`],
-        [`${j.At} · ${j.ID} · ${st}${j.Note ? L.note(j.Note) : ""}`, "dim"],
-        [j.Dir, "dim"],
-        [j.Title]);
-    });
-  } else {
-    $("spawnsWrap").classList.add("hidden");
-  }
-  fill("history", d.History, h => {
-    const kind = (h.KindCode && L.kind[h.KindCode]) || L.kind[h.Kind] || h.Kind;
-    return item([`${h.At} ${kind} ${h.Who} ${h.What}${h.Why ? L.why(h.Why) : ""}`]);
-  });
-}
-
 async function refresh() {
   try {
     lastData = JSON.parse((await rpc("snapshot")).text);
+    setConnected(true);
     render(lastData);
   } catch (e) {
-    $("toggle").disabled = true;
-    $("warn").textContent = UI[lang].disconnected;
+    setConnected(false);
   }
 }
+function setLang(v) { if (v === lang) return; lang = v; localStorage.setItem("swarm-bridge-lang", lang); applyLabels(); if (lastData) render(lastData); refresh(); }
 
-$("langBtn").onclick = () => {
-  lang = lang === "zh" ? "en" : "zh";
-  localStorage.setItem("swarm-bridge-lang", lang);
-  applyLabels();
+document.querySelectorAll(".nav-item").forEach(b => b.onclick = () => go(b.dataset.page));
+$("langBtn").onclick = () => setLang(lang === "zh" ? "en" : "zh");
+document.querySelectorAll("#langSeg button").forEach(b => b.onclick = () => setLang(b.dataset.v));
+document.querySelectorAll("#themeSeg button").forEach(b => b.onclick = () => { theme = b.dataset.v; localStorage.setItem("swarm-bridge-theme", theme); applyTheme(); applyLabels(); });
+$("themeBtn").onclick = () => { const cur = document.documentElement.dataset.theme; theme = cur === "dark" ? "light" : "dark"; localStorage.setItem("swarm-bridge-theme", theme); applyTheme(); applyLabels(); };
+document.querySelectorAll("#hFilter button").forEach(b => b.onclick = () => {
+  filter = b.dataset.f;
+  document.querySelectorAll("#hFilter button").forEach(x => x.classList.toggle("sel", x === b));
+  $("history").replaceChildren();
+  if (lastData) render(lastData);
+});
+$("toggle").onclick = async () => {
+  $("toggle").classList.toggle("on", paused); // optimistic: animate immediately
+  try { await rpc(paused ? "resume" : "pause"); } catch (e) {}
   refresh();
 };
-$("toggle").onclick = async () => { await rpc(paused ? "resume" : "pause"); refresh(); };
+mq.addEventListener("change", applyTheme);
+addEventListener("resize", moveInd);
+applyTheme();
 applyLabels();
+moveInd();
 refresh();
 setInterval(refresh, 3000);
 </script>

@@ -21,7 +21,7 @@
   <img src="docs/assets/demo.zh-CN.gif" alt="Swarm Bridge 三秒看懂功能演示" width="100%" />
   <p>
     <sub>
-      <em>Swarm Bridge v0.3.0 功能示意演示。</em> · <a href="docs/assets/demo.zh-CN.mp4">观看完整 62 秒高清视频（MP4）</a>
+      <em>Swarm Bridge v0.3.1 功能示意演示。</em> · <a href="docs/assets/demo.zh-CN.mp4">观看完整 40 秒高清视频（MP4）</a>
     </sub>
   </p>
 </div>
@@ -68,11 +68,11 @@ curl -fsSL https://raw.githubusercontent.com/Mostro-Complexity/swarm-bridge/main
 - **护住没提交的半成品** — 只要仓库里还有别的 AI 没提交的改动，`git stash`、`git add -A`、`git reset --hard`、切分支这类会误伤别人的操作都会被拦住，但各自提交自己的文件完全不受影响。
 - **AI 自己沟通，不用你当传话筒** — AI 之间可以直接异步发消息提问；就算对方已经干完活停下来了，也能自动叫醒它回复。
 - **需要人手？让 AI 直接叫个搭档来（默认关闭）** — 在你明确允许的目录里，一个 AI 可以直接启动新的 Claude、Codex 或 Antigravity 会话帮忙分担任务。
-- **一眼看清谁在干嘛，随时一键喊停** — 打开自带的本地监控网页，所有 AI 的进度、聊天和拦截记录一目了然（支持 **中文 / EN** 实时切换），点一下就能全部暂停。
+- **一眼看清谁在干嘛，随时一键喊停** — 运行 `swarm-bridge panel` 打开 Fluent 风格本地监控面板，支持浅色/深色主题、侧栏分视图、流畅过渡动效与 **中文 / EN** 实时切换，点一下开关就能暂停全部拦截。
 - **纯本地、装卸无痛** — 全程跑在你自己电脑上，无云端账号；安装前自动备份原有配置，卸载一键清理；万一后台没在运行也会自动放行，绝不卡死你的开发。
 
 <div align="center">
-  <img src="docs/assets/panel-preview.zh-CN.png" alt="Swarm Bridge 本地监控网页实机截图" width="760" />
+  <img src="docs/assets/panel-preview.zh-CN.png" alt="Swarm Bridge 本地监控网页实机截图" width="100%" />
 </div>
 
 ### 常用命令
@@ -100,7 +100,7 @@ swarm-bridge update
 
 ---
 
-## 当前真实状态（v0.3.0）
+## 当前真实状态（v0.3.1）
 
 > [!IMPORTANT]
 > **已验证 vs. 仍在实验中的部分：**

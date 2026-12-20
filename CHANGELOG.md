@@ -3,19 +3,26 @@
 All notable changes to Swarm Bridge are documented in this file.
 
 Swarm Bridge uses a 3-part version scheme (`X.Y.Z`):
-- **Stable releases** increment the **second** digit (`0.2.0` → `0.3.0`, with `Z = 0`).
-- **Test / pre-release builds** increment the **third** digit (`0.2.1`, `0.2.2`, … with `Z ≠ 0`).
+- **Stable releases** increment only the **last** digit (`0.3.0` → `0.3.1` → `0.3.2`).
+- **Pre-release / test builds** add an optional hyphen suffix (`v0.3.1-rc.1`, `v0.3.1-test.1`).
 
-## [0.3.1] - Unreleased
+## [0.3.1] - 2026-12-20
 
 ### Added
 - **`swarm-bridge` on PATH after install**: `install` now makes the command directly runnable and `uninstall` undoes it.
   - **Linux / WSL 2**: creates `~/.local/bin/swarm-bridge` → `~/.swarm-bridge/bin/swarm-bridge` (never touching an existing foreign file there) and, if that directory isn't on `$PATH` yet, adds a marked, idempotent block to `~/.bashrc` / `~/.zshrc` (or `~/.profile`, or a fish `conf.d` file). Originals are backed up first.
   - **Windows**: appends `%USERPROFILE%\.swarm-bridge\bin` to the user `Path` (`HKCU\Environment`, keeping its value type and all other entries) and broadcasts the change; `install.ps1` also updates the current PowerShell session so `swarm-bridge` works immediately.
   - `doctor` reports whether `swarm-bridge` resolves on PATH. Opt out with `--no-path` or `SWARM_BRIDGE_NO_PATH=1`.
+- **Fluent / WinUI-inspired local web panel redesign**: Rebuilt `panel.html` with a modern desktop-style NavigationView sidebar (with animated pill indicator & unread badges), Mica-like ambient depth, **Light / Dark / System** themes, **Overview / Sessions / Messages / History / Settings** pages, smooth count-up stats, keyed live reconciliation, and instant `EN / 中文` switching — still single-file, zero-dependency, and strictly `textContent`-safe.
+- **Official Swarm Bridge app icon & Windows executable metadata**: Added the vector app icon (`docs/assets/icon.svg`, `icon-256.png`, `icon-512.png`, `icon.ico`), embedded it as the web panel favicon, and added zero-dependency `scripts/gen_winres.py` so `scripts/build.sh` embeds the multi-size `.ico` and `VS_VERSION_INFO` into `swarm-bridge-windows-amd64.exe`.
+- **Redesigned product demos & visuals**: Rebuilt the 40-second English and Chinese walkthrough videos/GIFs, overview cards, social preview, and live v0.3.1 panel screenshots.
+
+### Changed
+- **Patch-only release versioning**: Automated releases now publish any `vX.Y.Z` tag as a stable **Latest** release (defaulting to incrementing only the last digit `Z`), reserving pre-release status for suffixed tags (`vX.Y.Z-<suffix>`).
 
 ### Fixed
-- `install.sh` / `install.ps1` now accept pre-release tags such as `v0.3.1-rc.1`.
+- `install.sh` / `install.ps1` now accept pre-release suffix tags such as `v0.3.1-rc.1`.
+- `internal/update` now compares SemVer pre-release suffixes accurately (`0.3.0 < 0.3.1-rc.1 < 0.3.1-rc.2 < 0.3.1`).
 
 ## [0.3.0] - 2026-12-20
 

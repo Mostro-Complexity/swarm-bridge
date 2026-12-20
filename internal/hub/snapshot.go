@@ -4,11 +4,14 @@ import (
 	"encoding/json"
 	"sort"
 	"time"
+
+	"github.com/Mostro-Complexity/swarm-bridge/internal/config"
 )
 
 // Snapshot 是面板要显示的内容。包含语言无关的代码字段，便于前端自由切换中英文。
 type Snapshot struct {
 	At           time.Time
+	Version      string
 	Paused       bool
 	Lang         string
 	Sessions     []SnapshotSession
@@ -41,6 +44,7 @@ func (s *State) Snapshot() string {
 	s.Sweep()
 	v := Snapshot{
 		At:           s.now(),
+		Version:      config.Version,
 		Paused:       s.Paused,
 		Lang:         s.lang,
 		Shared:       s.Shared,
