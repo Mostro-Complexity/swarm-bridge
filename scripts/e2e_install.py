@@ -36,6 +36,8 @@ else:
     path = os.pathsep.join(p for p in os.environ.get("PATH", "").split(os.pathsep) if p and not p.startswith(root))
     env = dict(os.environ, HOME=home, SWARM_BRIDGE_HOME=state, CODEX_HOME=home + "/.codex", SWARM_BRIDGE_LANG="zh", SHELL="/bin/bash", PATH=path)
     env.pop("SWARM_BRIDGE_NO_PATH", None)
+SKILLS = [home + "/.claude/skills/swarm-bridge/SKILL.md", home + "/.codex/skills/swarm-bridge/SKILL.md", home + "/.gemini/config/skills/swarm-bridge/SKILL.md"]
+skills = lambda: {p: open(p, "rb").read() for p in SKILLS if os.path.exists(p)}
 link, bashrc, MARK = home + "/.local/bin/swarm-bridge", home + "/.bashrc", "# >>> swarm-bridge >>>"
 
 
@@ -94,6 +96,7 @@ try:
     if not WINDOWS:
         check("dry-run 不建 ~/.local/bin、不写 .bashrc", not os.path.exists(home + "/.local/bin") and not os.path.exists(bashrc), out)
         check("dry-run 预告会建软链接", "会创建软链接" in out, out)
+        check("dry-run 不写 skill 文件", not skills() and all(("会修改 " + p) in out for p in SKILLS), out)
     rc, out = run("install", "--no-wsl")
     print("\n".join("     | " + l for l in out.strip().splitlines()))
     check("安装成功", rc == 0, out)
@@ -114,6 +117,9 @@ try:
     else:
         out = os.path.basename(os.readlink(f"/proc/{pid}/exe"))
     check("中枢是从装好的位置启动的，不占安装包", "swarm-bridge" in out and "installer" not in out, out)
+    if not WINDOWS:
+        sk = skills()
+        check("三家 agent 都装了 swarm-bridge skill", len(sk) == 3 and all(b.startswith(b"---\nname: swarm-bridge\n") and b"managed by swarm-bridge install" in b for b in sk.values()), list(sk))
     check("写出的文件都能解析", all(load(f"{home}/{f}") is not None for f in after))
     sidecar = f"{home}/.gemini/config/sidecars/swarm-bridge-wake/sidecar.json"
     switches = f"{home}/.gemini/config/config.json"
@@ -127,6 +133,8 @@ try:
     rc_before = open(bashrc, "rb").read() if os.path.exists(bashrc) else None
     rc, out = run("install", "--no-wsl")
     check("重复安装不再改配置", rc == 0 and snapshot() == after)
+    if not WINDOWS:
+        check("重复安装 skill 无需改动", skills() == sk and all(("无需改动 " + p) in out for p in SKILLS), out)
     if not WINDOWS:
         check("重复安装不再改 .bashrc", (open(bashrc, "rb").read() if os.path.exists(bashrc) else None) == rc_before and "已修改 " + bashrc not in out, out)
     # 模拟升级：agent 开着（MCP 进程正在运行装好的程序）时连装两次
@@ -153,6 +161,8 @@ try:
         elif os.path.exists(p):
             left = open(p).read().strip()
             check(f"{f}（安装时新建）：卸载后不含我们的条目", "swarm" not in left, left)
+    if not WINDOWS:
+        check("卸载后 skill 连目录一起删掉", not skills() and not any(os.path.exists(os.path.dirname(p)) for p in SKILLS), out)
     check("后台进程配置连目录一起删掉", not os.path.exists(os.path.dirname(sidecar)))
     if not WINDOWS:
         check("卸载后软链接已删除", not os.path.lexists(link))

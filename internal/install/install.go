@@ -112,7 +112,11 @@ func apply(t target, dry bool, stamp string, out io.Writer) (failed bool) {
 				fmt.Fprintf(out, i18n.T("  failed to remove %s: %v\n", "  删除 %s 失败：%v\n"), c.path, err)
 				failed = true
 			} else {
-				_ = os.Remove(filepath.Dir(c.path)) // 目录空了才删得掉
+				d := filepath.Dir(c.path)
+				for range max(1, c.prune) {
+					_ = os.Remove(d) // 目录空了才删得掉
+					d = filepath.Dir(d)
+				}
 				fmt.Fprintln(out, i18n.T("  removed ", "  已删除 ")+c.path)
 			}
 		case errors.As(err, &w):

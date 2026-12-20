@@ -130,9 +130,9 @@ func (s *State) PrepareSpawn(me, agent, dir, dirKey, env, title, prompt string, 
 		}
 		if !allowed {
 			return nil, fmt.Sprintf(s.t(
-				"Spawning new sessions is disabled for this directory by default. Ask the user to run:\n%s allow-spawn \"%s\"",
-				"默认不允许在该目录自动新开会话。确实需要的话，请让用户在终端运行：\n%s allow-spawn \"%s\"",
-			), installed(env), dir)
+				"Spawning new sessions is not enabled for %[1]s. Do not start the agent another way (no direct codex/claude/Antigravity launch) and do not change this setting yourself. Tell the user they can either:\n1. Allow it for this directory, then ask again:  swarm-bridge allow-spawn \"%[1]s\"\n2. Start it themselves:  swarm-bridge spawn %[2]s \"%[1]s\" \"<task>\"",
+				"%[1]s 没有开启新开会话。不要换别的方式启动 agent（不要直接运行 codex、claude 或调用 Antigravity），也不要自己改这项设置。请告诉用户可以二选一：\n1. 对这个目录开启后再让我试一次：  swarm-bridge allow-spawn \"%[1]s\"\n2. 自己启动：  swarm-bridge spawn %[2]s \"%[1]s\" \"<任务>\"",
+			), dir, agent)
 		}
 		all, mine := 0, 0
 		for _, j := range s.Spawns {

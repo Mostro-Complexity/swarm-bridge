@@ -471,8 +471,8 @@ func (s *State) Apply(e *proto.Event) proto.Response {
 
 func (s *State) intro(code string) string {
 	return fmt.Sprintf(s.t(
-		"Swarm Bridge is active; this session code is %s. Follow the prompt instructions if a file edit or git command is blocked; use swarm_status to inspect peers, swarm_send to message them (pass me=\"%s\"), swarm_spawn to launch a peer session in an allowed directory, and swarm_goal to share a one-line objective.",
-		"Swarm Bridge 已启用，本会话代号 %s。改文件或执行 git 操作被拦下时按提示处理；swarm_status 查看其他会话，swarm_send 给它们发消息（me 填本代号），swarm_spawn 可在已允许的目录里新开其他 agent 会话，swarm_goal 可写一句当前目标。",
+		"Swarm Bridge is active; this session code is %s. Follow the prompt instructions if a file edit or git command is blocked; use swarm_status to inspect peers, swarm_send to message them (pass me=\"%s\"), swarm_spawn to launch a peer session in an allowed directory, and swarm_goal to share a one-line objective. See the swarm-bridge skill for details; when the user asks to hand off to or start another agent, use swarm_spawn, and if it is not allowed, give the user the returned command instead of launching the agent another way.",
+		"Swarm Bridge 已启用，本会话代号 %s。改文件或执行 git 操作被拦下时按提示处理；swarm_status 查看其他会话，swarm_send 给它们发消息（me 填本代号），swarm_spawn 可在已允许的目录里新开其他 agent 会话，swarm_goal 可写一句当前目标。详见 swarm-bridge skill；用户要把工作交给或新开另一个 agent 时用 swarm_spawn，不允许时把返回的命令交给用户，不要换别的方式启动。",
 	), s.introArgs(code)...)
 }
 
