@@ -4,6 +4,7 @@ package hub
 import (
 	"crypto/rand"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -63,6 +64,8 @@ type Ticket struct {
 type Entry struct {
 	At                   time.Time
 	Kind, Who, What, Why string
+	Ref                  string   `json:",omitempty"` // 关联的消息 / 新开会话 ID
+	Against              []string `json:",omitempty"` // 受影响的另一方（会话 key）：消息接收方、文件占用方等
 }
 
 type State struct {
@@ -157,7 +160,19 @@ func randID(n int) string {
 }
 
 func (s *State) log(kind, who, what, why string) {
-	s.History = append(s.History, Entry{s.now(), kind, who, what, why})
+	s.logx(kind, who, what, why, "")
+}
+
+// logx 记一条带关联对象的记录，面板据此画出谁影响了谁。
+func (s *State) logx(kind, who, what, why, ref string, against ...string) {
+	var other []string
+	for _, a := range against {
+		if a != "" && a != who && !slices.Contains(other, a) {
+			other = append(other, a)
+		}
+	}
+	sort.Strings(other)
+	s.History = append(s.History, Entry{At: s.now(), Kind: kind, Who: who, What: what, Why: why, Ref: ref, Against: other})
 	if len(s.History) > maxHistory {
 		s.History = s.History[len(s.History)-maxHistory:]
 	}
@@ -537,7 +552,7 @@ func (s *State) preEdit(x *Session, e *proto.Event, files []proto.File, r *proto
 				"可以：\n1. 等对方改完：调用 swarm_wait，ticket=\"%s\"\n2. 先做别的，文件释放后会在下一次操作时告诉你\n3. 确实要现在改：调用 swarm_override，ticket=\"%s\" 并写明理由，然后重新执行同一修改（只放行一次）\n直接重试仍会被拦下。",
 			), t.ID, t.ID)
 			r.Deny = b.String()
-			s.log("block", x.Key, keyNames(blocked), "")
+			s.logx("block", x.Key, keyNames(blocked), "", "", claimOwners(blocked)...)
 			return
 		}
 		delete(s.Tickets, t.ID)
@@ -551,7 +566,7 @@ func (s *State) preEdit(x *Session, e *proto.Event, files []proto.File, r *proto
 				"Swarm Bridge：已放行这一次。%s 仍在改 %s，请避免覆盖对方的改动。",
 			), s.label(c.Session), c.File.Path))
 		}
-		s.log("override", x.Key, keyNames(blocked), t.Reason)
+		s.logx("override", x.Key, keyNames(blocked), t.Reason, "", claimOwners(blocked)...)
 	}
 	u := &Use{At: s.now()}
 	for _, f := range files {
@@ -573,6 +588,14 @@ func (s *State) preEdit(x *Session, e *proto.Event, files []proto.File, r *proto
 	if e.ToolUse != "" {
 		x.Uses[e.ToolUse] = u
 	}
+}
+
+func claimOwners(cs []*Claim) []string {
+	var out []string
+	for _, c := range cs {
+		out = append(out, c.Session)
+	}
+	return out
 }
 
 func keyNames(cs []*Claim) string {
@@ -704,7 +727,7 @@ func (s *State) GitGate(e *proto.Event, sig, desc string, keys, clean []string) 
 			), s.label(x.Key), desc, strings.Join(owners[o], ", "), t.Reason))
 		}
 		r.Notes = append(r.Notes, s.t("Swarm Bridge: one-time override granted.", "Swarm Bridge：已放行这一次。"))
-		s.log("override", x.Key, desc, t.Reason)
+		s.logx("override", x.Key, desc, t.Reason, "", names...)
 		return r
 	}
 	t := s.ticket(x.Key, sig, nil)
@@ -725,7 +748,7 @@ func (s *State) GitGate(e *proto.Event, sig, desc string, keys, clean []string) 
 		"提交时请按文件名添加自己改的文件（git add <文件>；git commit -- <文件>）。\n确实要执行：调用 swarm_override，ticket=\"%s\" 并写明理由，然后重新执行同一条命令（只放行一次）。直接重试仍会被拦下。",
 	), t.ID)
 	r.Deny = b.String()
-	s.log("block", x.Key, desc, "")
+	s.logx("block", x.Key, desc, "", "", names...)
 	return r
 }
 
@@ -754,7 +777,7 @@ func (s *State) Changed(e *proto.Event, keys []string) proto.Response {
 			"Swarm Bridge warning: %s modified %s via a shell command while you are editing it. Re-read the file before continuing.",
 			"Swarm Bridge 提醒：%s 用命令改动了你正在改的 %s，请重新读取后再继续。",
 		), s.label(x.Key), c.File.Path))
-		s.log("shell_edit", x.Key, c.File.Path, "")
+		s.logx("shell_edit", x.Key, c.File.Path, "", "", c.Session)
 	}
 	if !e.CanNote {
 		s.later(x, &r)

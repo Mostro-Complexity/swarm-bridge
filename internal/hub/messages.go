@@ -207,7 +207,7 @@ func (s *State) post(from *Session, to, text string, wantReply bool, replyTo str
 		Text: text, Status: Queued, ReplyTo: replyTo, WantReply: wantReply, Hops: from.Hops + 1, At: s.now(), Updated: s.now(),
 	}
 	s.Messages[m.ID] = m
-	s.log("send", from.Key, m.ID+" → "+s.short(dst), "")
+	s.logx("send", from.Key, m.ID+" → "+s.short(dst), "", m.ID, dst.Key)
 	return m, ""
 }
 
@@ -392,7 +392,7 @@ func (s *State) HandoffFailed(ids []string, reason string) {
 	for _, id := range ids {
 		if m := s.Messages[id]; m != nil && m.Status == Handed {
 			m.Status, m.NoWake, m.Note, m.Updated = Queued, true, reason, s.now()
-			s.log("wake_failed", m.To, m.ID, reason)
+			s.logx("wake_failed", m.To, m.ID, reason, m.ID, m.From)
 		}
 	}
 }
@@ -530,7 +530,7 @@ func (s *State) ReadTarget(me, code string) (agent, env, path, problem string) {
 	case t.Transcript == "":
 		return "", "", "", s.t("This session has no readable transcript file.", "这个会话没有可读的记录。")
 	}
-	s.log("read", from.Key, s.short(t), "")
+	s.logx("read", from.Key, s.short(t), "", "", t.Key)
 	return t.Agent, t.Env, t.Transcript, ""
 }
 

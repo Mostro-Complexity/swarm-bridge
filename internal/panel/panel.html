@@ -223,6 +223,98 @@ a:hover{text-decoration:underline}
 .hidden{display:none!important}
 .grid2{display:grid;grid-template-columns:1.35fr 1fr;gap:20px}
 .grid2>div{min-width:0}
+/* Collaboration flow (swimlanes) */
+.flow-card{margin-top:8px;overflow:hidden}
+.flow-head{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:14px 18px 4px}
+.flow-head .t2{flex:1;min-width:200px}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--text-2)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{display:inline-block;width:18px;height:0;border-top:2px solid currentColor}
+.legend i.dash{border-top-style:dashed}
+.legend i.dot{width:10px;height:10px;border:0;border-radius:50%;background:currentColor}
+.flow{display:grid;grid-template-columns:188px 1fr;align-items:start}
+.lanes{padding-top:34px;border-right:1px solid var(--divider)}
+.lane{display:flex;align-items:center;gap:10px;height:60px;padding:0 14px 0 18px}
+.lane .nm{min-width:0}
+.lane .nm .t1{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lane.gone{opacity:.5}
+.flow-scroll{overflow-x:auto;overflow-y:hidden;scrollbar-width:thin}
+.flow svg{display:block}
+.flow .lane-line{stroke:var(--divider);stroke-width:1.5}
+.flow .tick{font:11px var(--font);fill:var(--text-3)}
+.flow .tickline{stroke:var(--divider);stroke-dasharray:2 4}
+.flow .lbl{font:11px var(--mono);fill:var(--text-2)}
+.flow .lbl.msg-l{font:12px var(--font);fill:var(--text-2)}
+.ev{cursor:default}
+.ev.click{cursor:pointer}
+.ev .hit{fill:transparent}
+.ev:hover .hit{fill:var(--subtle)}
+.ev .ln{fill:none;stroke-width:2;stroke-linecap:round}
+.ev:hover .ln{stroke-width:3}
+.ev.send .ln{stroke:var(--accent)}
+.ev.reply .ln{stroke:var(--ok);stroke-dasharray:6 5}
+.ev.block .ln{stroke:var(--bad);stroke-dasharray:3 5}
+.ev.override .ln{stroke:var(--warn);stroke-dasharray:3 5}
+.ev.shell .ln{stroke:var(--warn);stroke-dasharray:1 5}
+.ev.read .ln{stroke:var(--text-3);stroke-dasharray:1 5}
+.ev.pending .ln{stroke-dasharray:6 6;animation:march 1s linear infinite}
+@keyframes march{to{stroke-dashoffset:-12}}
+.ev .head{stroke:none}
+.ev.send .head{fill:var(--accent)}
+.ev.reply .head{fill:var(--ok)}
+.ev .src{stroke:var(--card-hover);stroke-width:2}
+.ev.send .src{fill:var(--accent)}
+.ev.reply .src{fill:var(--ok)}
+.ev .badge-bg{stroke:var(--card-hover);stroke-width:2}
+.ev.block .badge-bg{fill:var(--bad)}
+.ev.override .badge-bg,.ev.shell .badge-bg{fill:var(--warn)}
+.ev.read .badge-bg{fill:var(--text-3)}
+.ev.spawn .badge-bg{fill:#A855F7}
+.ev.wake .badge-bg{fill:var(--warn)}
+.ev .badge-ic{color:#fff;stroke:#fff;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.ev .target{fill:var(--card-hover);stroke-width:2}
+.ev.block .target{stroke:var(--bad)}
+.ev.override .target,.ev.shell .target{stroke:var(--warn)}
+.ev.read .target{stroke:var(--text-3)}
+.ev.new{animation:ev-in .55s var(--ease) both;transform-box:fill-box;transform-origin:center}
+@keyframes ev-in{from{opacity:0;transform:translateX(18px)}to{opacity:1;transform:none}}
+.flow-empty{padding:28px 18px 32px}
+/* Locks */
+.locks{padding:6px 0}
+.lock-row{display:flex;align-items:center;gap:12px;padding:12px 16px}
+.lock-row:hover{background:var(--card-hover)}
+.lock-row .fi{width:32px;height:32px;border-radius:8px;display:grid;place-items:center;background:color-mix(in srgb,#F7B500 16%,transparent);color:var(--warn);flex:none}
+.lock-row .fi svg.i{width:16px;height:16px}
+.lock-row .grow{flex:1;min-width:0}
+.lock-row .fn{font:13px var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lock-row .who{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:4px;font-size:12px;color:var(--text-2)}
+.lock-row .who .sep{color:var(--text-3);display:inline-flex}
+.lock-row .who .pp{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+/* Threads */
+.thread{padding:14px 16px}
+.thread .head{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.thread .who{display:flex;align-items:center;gap:8px}
+.thread .head .grow{flex:1}
+.thread .head .when{white-space:nowrap}
+.msgs{display:flex;flex-direction:column;gap:10px;margin-top:12px}
+.mrow{display:flex;gap:10px;align-items:flex-end;max-width:84%}
+.mrow.r{align-self:flex-end;flex-direction:row-reverse}
+.mrow .col{display:flex;flex-direction:column;gap:4px;min-width:0}
+.mrow.r .col{align-items:flex-end}
+.mrow .bubble{margin:0;border-radius:var(--r-lg) var(--r-lg) var(--r-lg) 4px}
+.mrow.r .bubble{border-radius:var(--r-lg) var(--r-lg) 4px var(--r-lg);background:color-mix(in srgb,var(--ok) 14%,transparent)}
+.steps{display:flex;align-items:center;margin-top:14px;padding-top:12px;border-top:1px solid var(--divider)}
+.step{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text-3);white-space:nowrap}
+.step .d{width:16px;height:16px;border-radius:50%;border:2px solid var(--divider);display:grid;place-items:center;flex:none;transition:background .3s,border-color .3s}
+.step .d svg{width:10px;height:10px;stroke:var(--accent-fg);stroke-width:3;fill:none}
+.step.done{color:var(--text-2)}
+.step.done .d{background:var(--accent);border-color:var(--accent)}
+.step.cur{color:var(--text);font-weight:600}
+.step.cur .d{border-color:var(--accent);box-shadow:0 0 0 4px var(--accent-soft)}
+.step.bad{color:var(--bad);font-weight:600}
+.step.bad .d{border-color:var(--bad);background:var(--bad)}
+.bar-s{flex:1;height:2px;margin:0 8px;background:var(--divider);border-radius:1px;min-width:16px}
+.bar-s.done{background:var(--accent)}
 /* Responsive */
 @media (max-width:1100px){.grid2{grid-template-columns:1fr}}
 @media (max-width:900px){
@@ -267,6 +359,7 @@ a:hover{text-decoration:underline}
   <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></symbol>
   <symbol id="i-rocket" viewBox="0 0 24 24"><path d="M14 4.5c3-1.5 5.5-1 5.5-1s.5 2.5-1 5.5l-6 6-4.5-4.5z"/><path d="M8 10.5 4.5 10l2.5-3h4M13.5 16l.5 3.5 3-2.5v-4M6.5 15.5c-1.5.5-2.5 2.5-2.5 4.5 2 0 4-1 4.5-2.5"/></symbol>
   <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+  <symbol id="i-swap" viewBox="0 0 24 24"><path d="M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4"/></symbol>
   <symbol id="i-pause" viewBox="0 0 24 24"><rect x="6.5" y="5" width="3.5" height="14" rx="1"/><rect x="14" y="5" width="3.5" height="14" rx="1"/></symbol>
   <symbol id="a-claude" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16M6.4 6.4l11.2 11.2M17.6 6.4 6.4 17.6"/></symbol>
   <symbol id="a-codex" viewBox="0 0 24 24"><path d="m5 7.5 4.5 4.5L5 16.5M12 17h7"/></symbol>
@@ -316,14 +409,27 @@ a:hover{text-decoration:underline}
         <div class="card stat"><div class="k"><svg class="i"><use href="#i-chat"/></svg><span data-l="statMsgs"></span></div><div class="v" id="sMsgs">0</div><div class="bar" style="background:linear-gradient(90deg,#14C8D9,#3B82F6)"></div></div>
         <div class="card stat"><div class="k"><svg class="i"><use href="#i-shield"/></svg><span data-l="statBlocks"></span></div><div class="v" id="sBlocks">0</div><div class="bar" style="background:linear-gradient(90deg,#F43F5E,#E11D48)"></div></div>
       </div>
+      <h2><span data-l="flow"></span><span class="count" id="cFlow"></span></h2>
+      <div class="card flow-card">
+        <div class="flow-head">
+          <div class="t2" data-l="flowLead"></div>
+          <div class="legend">
+            <span style="color:var(--accent)"><i></i><span data-l="lMsg"></span></span>
+            <span style="color:var(--ok)"><i class="dash"></i><span data-l="lReply"></span></span>
+            <span style="color:var(--bad)"><i class="dot"></i><span data-l="lBlock"></span></span>
+            <span style="color:var(--warn)"><i class="dot"></i><span data-l="lOverride"></span></span>
+          </div>
+        </div>
+        <div id="flow"></div>
+      </div>
       <div class="grid2">
         <div>
           <h2><span data-l="activeAgents"></span><span class="count" id="cActive"></span></h2>
           <div class="stack" id="ovSessions"></div>
         </div>
         <div>
-          <h2><span data-l="recent"></span></h2>
-          <div class="card tl" id="ovHistory"></div>
+          <h2><span data-l="locks"></span><span class="count" id="cLocks"></span></h2>
+          <div class="card locks" id="locks"></div>
         </div>
       </div>
     </section>
@@ -404,6 +510,13 @@ const UI = {
     discTitle: "Disconnected.", disconnected: "Cannot reach Hub. Re-run swarm-bridge panel to reopen.",
     statAgents: "Active agents", statFiles: "Files locked", statMsgs: "Pending messages", statBlocks: "Conflicts prevented",
     activeAgents: "Active agents", recent: "Recent activity",
+    flow: "Collaboration flow", flowLead: "Who messaged whom and who blocked whom — one lane per agent, newest on the right.",
+    lMsg: "Message", lReply: "Reply", lBlock: "Blocked", lOverride: "Override",
+    noFlow: "No interactions yet. Messages and blocked edits between agents will show up here.",
+    locks: "File locks", noLocks: "No files are locked right now.", holding: "editing", waitingFor: "waiting",
+    since: s => s < 60 ? "just now" : s < 3600 ? Math.floor(s/60) + "m" : Math.floor(s/3600) + "h",
+    threadCount: n => n === 1 ? "1 message" : n + " messages", gone: "ended",
+    stepLabels: ["Queued", "Waking peer", "Delivered", "Replied"],
     fAll: "All", fBlock: "Blocked", fSend: "Messages", fOther: "Other",
     appearance: "Appearance", language: "Language", languageDesc: "Interface language of this panel.",
     theme: "Theme", themeDesc: "Follow the system or pick light or dark.", tSystem: "System", tLight: "Light", tDark: "Dark",
@@ -437,6 +550,13 @@ const UI = {
     discTitle: "连接中断。", disconnected: "连不上中枢。重新运行 swarm-bridge panel 打开。",
     statAgents: "活跃 AI", statFiles: "锁定的文件", statMsgs: "待送达消息", statBlocks: "已避免的冲突",
     activeAgents: "活跃的 AI", recent: "最近动态",
+    flow: "协作流", flowLead: "谁给谁发了消息、谁拦下了谁——每个 AI 一条泳道，最新的在右边。",
+    lMsg: "消息", lReply: "回复", lBlock: "拦下", lOverride: "放行",
+    noFlow: "还没有交互。AI 之间的消息和被拦下的改动会显示在这里。",
+    locks: "文件占用", noLocks: "现在没有文件被占用。", holding: "正在改", waitingFor: "在等",
+    since: s => s < 60 ? "刚刚" : s < 3600 ? Math.floor(s/60) + " 分钟" : Math.floor(s/3600) + " 小时",
+    threadCount: n => n + " 条消息", gone: "已结束",
+    stepLabels: ["已排队", "正在唤醒", "已送达", "已回复"],
     fAll: "全部", fBlock: "拦下", fSend: "消息", fOther: "其他",
     appearance: "外观", language: "语言", languageDesc: "面板的界面语言。",
     theme: "主题", themeDesc: "跟随系统，或固定为浅色 / 深色。", tSystem: "跟随系统", tLight: "浅色", tDark: "深色",
@@ -565,18 +685,6 @@ function sessionCard(s) {
   c.append(g);
   return c;
 }
-function messageCard(m) {
-  const L = UI[lang], st = (m.StatusCode && L.status[m.StatusCode]) || m.Status;
-  const c = h("div", "card msg");
-  const head = h("div", "head");
-  const w1 = h("div", "who"); w1.append(avatar(m.From, null, true), h("span", "t1", m.From));
-  const w2 = h("div", "who"); w2.append(avatar(m.To, null, true), h("span", "t1", m.To));
-  const ar = icon("i-arrow", "i arrow");
-  head.append(w1, ar, w2, pillFor(m.StatusCode, st));
-  c.append(head, h("div", "bubble", m.Text));
-  c.append(h("div", "foot t3", `${m.At} · ${m.ID}${m.Note ? L.note(m.Note) : ""}`));
-  return c;
-}
 function spawnCard(j) {
   const L = UI[lang], st = (j.StatusCode && L.spawnStatus[j.StatusCode]) || j.Status;
   const c = h("div", "card row");
@@ -608,6 +716,223 @@ function historyItem(e) {
 }
 function histKey(e) { return e.At + "|" + e.KindCode + "|" + e.Who + "|" + e.What + "|" + e.Why; }
 function histGroup(e) { const c = e.KindCode || KIND_CODE[e.Kind] || e.Kind; return c === "block" ? "block" : c === "send" ? "send" : "other"; }
+
+/* ---------- collaboration flow (swimlanes) ---------- */
+const SVGNS = "http://www.w3.org/2000/svg";
+function se(tag, attrs, parent) {
+  const e = document.createElementNS(SVGNS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (parent) parent.append(e);
+  return e;
+}
+const FLOW_KINDS = {send: 1, block: 1, override: 1, shell_edit: 1, read: 1, spawn: 1, spawn_failed: 1, wake_failed: 1};
+const FLOW = {laneH: 60, top: 34, colW: 84, pad: 28, max: 28};
+let flowSig = "", flowSeen = new Set();
+function clip(t, n) { t = t || ""; return t.length > n ? t.slice(0, n - 1) + "…" : t; }
+function clipPx(t, px) {
+  t = t || "";
+  let w = 0, out = "";
+  for (const ch of t) {
+    const cw = /[\u2E80-\uFFEF]/.test(ch) ? 12 : 6.8;
+    if (w + cw > px - 8) return out + "…";
+    w += cw; out += ch;
+  }
+  return out;
+}
+function evLabel(e) {
+  const w = e.What || "";
+  if (e.KindCode === "block" || e.KindCode === "override" || e.KindCode === "shell_edit") {
+    const first = w.split(/,\s*/)[0];
+    return clip(/\s/.test(first) ? first : base(first), 14);
+  }
+  return "";
+}
+function renderFlow(d) {
+  const L = UI[lang], box = $("flow");
+  const msgs = new Map((d.Messages || []).map(m => [m.ID, m]));
+  const events = (d.History || []).filter(e => FLOW_KINDS[e.KindCode] && e.WhoRef && e.WhoRef.Code).slice(0, FLOW.max).reverse();
+  // lanes: active sessions first (snapshot order), then anyone else referenced by an event
+  const lanes = [], idx = new Map();
+  const addLane = (r, active) => { if (r && r.Code && !idx.has(r.Code) && lanes.length < 7) { idx.set(r.Code, lanes.length); lanes.push({...r, active}); } };
+  const involved = new Set();
+  events.forEach(e => { involved.add(e.WhoRef.Code); (e.Against || []).forEach(a => a.Code && involved.add(a.Code)); });
+  (d.Sessions || []).forEach(s => { if (involved.has(s.Code)) addLane({Code: s.Code, Agent: s.Agent, Name: s.Agent + " " + s.Code, state: s.StateCode}, true); });
+  events.forEach(e => { addLane(e.WhoRef, false); (e.Against || []).forEach(a => addLane(a, false)); });
+  const shown = events.filter(e => idx.has(e.WhoRef.Code));
+  const sig = JSON.stringify([lang, lanes, shown.map(e => [histKey(e), e.Ref && msgs.get(e.Ref) ? msgs.get(e.Ref).StatusCode : ""])]);
+  $("cFlow").textContent = shown.length ? String(shown.length) : "";
+  if (sig === flowSig) return;
+  flowSig = sig;
+  if (!shown.length) {
+    const e = h("div", "empty flow-empty"); e.append(icon("i-activity"), h("div", "", L.noFlow));
+    box.replaceChildren(e); flowSeen = new Set(); return;
+  }
+  const firstRender = flowSeen.size === 0;
+  // lane labels
+  const left = h("div", "lanes");
+  lanes.forEach(l => {
+    const row = h("div", "lane" + (l.active ? "" : " gone"));
+    row.append(avatar(l.Agent, l.state || null, true));
+    const nm = h("div", "nm");
+    nm.append(h("div", "t1", l.Agent), h("div", "t3 mono", l.Code + (l.active ? "" : " · " + L.gone)));
+    row.append(nm); left.append(row);
+  });
+  // svg
+  const W0 = Math.max(0, (box.clientWidth || 900) - 190);
+  const colW = Math.max(FLOW.colW, Math.min(150, (W0 - FLOW.pad * 2) / shown.length));
+  const W = FLOW.pad * 2 + shown.length * colW, H = FLOW.top + lanes.length * FLOW.laneH + 8;
+  const svg = se("svg", {width: W, height: H, viewBox: `0 0 ${W} ${H}`, role: "img"});
+  const defs = se("defs", {}, svg);
+  const laneY = i => FLOW.top + i * FLOW.laneH + FLOW.laneH / 2;
+  lanes.forEach((l, i) => se("line", {class: "lane-line", x1: 0, x2: W, y1: laneY(i), y2: laneY(i)}, svg));
+  let lastT = "";
+  const seenNow = new Set();
+  shown.forEach((e, j) => {
+    const x = FLOW.pad + j * colW + colW / 2;
+    const t = (e.At || "").slice(6);
+    if (t && t !== lastT) {
+      se("line", {class: "tickline", x1: x, x2: x, y1: 22, y2: H}, svg);
+      const tx = se("text", {class: "tick", x, y: 14, "text-anchor": "middle"}, svg); tx.textContent = t;
+      lastT = t;
+    }
+    const k = histKey(e) + "#" + j;
+    seenNow.add(k);
+    const code = e.KindCode;
+    const m = e.Ref ? msgs.get(e.Ref) : null;
+    const isReply = code === "send" && m && m.ReplyTo;
+    const cls = code === "send" ? (isReply ? "reply" : "send") : code === "shell_edit" ? "shell" : code === "wake_failed" ? "wake" : code === "spawn_failed" ? "spawn" : code;
+    const pending = code === "send" && m && (m.StatusCode === "queued" || m.StatusCode === "handed");
+    const g = se("g", {class: "ev " + cls + (pending ? " pending" : "") + (code === "send" && m ? " click" : "") + (!firstRender && !flowSeen.has(k) ? " new" : "")}, svg);
+    se("rect", {class: "hit", x: x - colW / 2 + 4, y: FLOW.top - 4, width: colW - 8, height: lanes.length * FLOW.laneH, rx: 8}, g);
+    const y0 = laneY(idx.get(e.WhoRef.Code));
+    const targets = (e.Against || []).filter(a => idx.has(a.Code)).map(a => laneY(idx.get(a.Code)));
+    const tip = se("title", {}, g);
+    const kindName = L.kind[code] || e.Kind;
+    if (code === "send") {
+      const y1 = targets[0];
+      tip.textContent = `${e.Who} → ${m ? m.To : (e.Against && e.Against[0] ? e.Against[0].Name : "")}\n${m ? m.Text : e.What}${m ? "\n" + ((L.status[m.StatusCode]) || m.Status) : ""}`;
+      if (y1 != null) {
+        const dir = y1 > y0 ? 1 : -1;
+        se("path", {class: "ln", d: `M${x} ${y0} L${x} ${y1 - dir * 10}`}, g);
+        se("path", {class: "head", d: `M${x - 6} ${y1 - dir * 12} L${x + 6} ${y1 - dir * 12} L${x} ${y1 - dir * 2} Z`}, g);
+      }
+      se("circle", {class: "src", cx: x, cy: y0, r: 5}, g);
+      if (m && m.Text) {
+        const up = y1 == null || y1 > y0;
+        const tx = se("text", {class: "lbl msg-l", x, y: up ? y0 - 12 : y0 + 20, "text-anchor": "middle"}, g);
+        tx.textContent = clipPx(m.Text, colW - 6);
+      }
+      if (m) g.addEventListener("click", () => openThread(m));
+    } else {
+      tip.textContent = `${kindName} · ${e.Who}${e.What ? "\n" + e.What : ""}${e.Why ? "\n" + L.why(e.Why) : ""}`;
+      targets.forEach(y1 => {
+        const dir = y1 > y0 ? 1 : -1;
+        se("path", {class: "ln", d: `M${x} ${y0 + dir * 13} L${x} ${y1 - dir * 9}`}, g);
+        se("circle", {class: "target", cx: x, cy: y1, r: 8}, g);
+        const lk = se("use", {href: "#i-lock", x: x - 5, y: y1 - 5, width: 10, height: 10, class: "badge-ic"}, g);
+        lk.style.stroke = code === "block" ? "var(--bad)" : code === "read" ? "var(--text-3)" : "var(--warn)";
+        if (code === "read") lk.setAttribute("href", "#i-eye");
+      });
+      se("circle", {class: "badge-bg", cx: x, cy: y0, r: 13}, g);
+      const ic = {block: "i-shield-x", override: "i-key", shell_edit: "i-warn", read: "i-eye", spawn: "i-rocket", spawn_failed: "i-rocket", wake_failed: "i-warn"}[code] || "i-info";
+      se("use", {href: "#" + ic, x: x - 7, y: y0 - 7, width: 14, height: 14, class: "badge-ic"}, g);
+      const lbl = evLabel(e);
+      if (lbl) {
+        const below = !targets.length || targets[0] < y0;
+        const tx = se("text", {class: "lbl", x, y: below ? y0 + 27 : y0 - 19, "text-anchor": "middle"}, g); tx.textContent = lbl;
+      }
+    }
+  });
+  const right = h("div", "flow-scroll");
+  right.append(svg);
+  const wrap = h("div", "flow");
+  wrap.append(left, right);
+  const old = box.querySelector(".flow-scroll");
+  const atEnd = !old || old.scrollLeft + old.clientWidth >= old.scrollWidth - 24;
+  box.replaceChildren(wrap);
+  if (atEnd) right.scrollLeft = right.scrollWidth;
+  else right.scrollLeft = old.scrollLeft;
+  flowSeen = seenNow;
+}
+
+/* ---------- locks ---------- */
+function lockRow(l) {
+  const L = UI[lang];
+  const row = h("div", "lock-row");
+  const fi = h("div", "fi"); fi.append(icon("i-lock"));
+  const g = h("div", "grow");
+  const fn = h("div", "fn", l.Rel || shortPath(l.Path)); fn.title = l.Path;
+  const who = h("div", "who");
+  if (l.Holder && l.Holder.Code) { const p = h("span", "pp"); p.append(avatar(l.Holder.Agent, null, true), h("span", "", `${l.Holder.Agent} ${l.Holder.Code} ${L.holding}`)); who.append(p); }
+  (l.Waiters || []).forEach((w, i) => {
+    if (i === 0) { const s = h("span", "sep"); s.append(icon("i-arrow")); who.append(s); }
+    const p = h("span", "pp"); p.append(avatar(w.Agent, null, true), h("span", "", `${w.Agent} ${w.Code} ${L.waitingFor}`)); who.append(p);
+  });
+  g.append(fn, who);
+  row.append(fi, g, h("span", "t3", L.since(l.SinceSecs || 0)));
+  return row;
+}
+
+/* ---------- message threads ---------- */
+function buildThreads(msgs) {
+  const byId = new Map(msgs.map(m => [m.ID, m]));
+  const rootOf = m => { let r = m, n = 0; while (r.ReplyTo && byId.has(r.ReplyTo) && n++ < 20) r = byId.get(r.ReplyTo); return r; };
+  const groups = new Map();
+  msgs.forEach(m => { const r = rootOf(m); if (!groups.has(r.ID)) groups.set(r.ID, {root: r, items: []}); groups.get(r.ID).items.push(m); });
+  const list = [...groups.values()];
+  list.forEach(t => { t.items.sort((a, b) => (a.AtUnix || 0) - (b.AtUnix || 0)); t.last = Math.max(...t.items.map(m => m.UpdatedUnix || m.AtUnix || 0)); });
+  list.sort((a, b) => b.last - a.last);
+  return list;
+}
+function stepper(code) {
+  const L = UI[lang], order = ["queued", "handed", "delivered", "replied"];
+  const box = h("div", "steps");
+  const expired = code === "expired";
+  const cur = expired ? 0 : Math.max(0, order.indexOf(code));
+  order.forEach((s, i) => {
+    if (i) box.append(h("div", "bar-s" + (i <= cur && !expired ? " done" : "")));
+    const st = h("div", "step" + (expired && i === cur ? " bad" : i < cur || (i === cur && i === 3) ? " done" : i === cur ? " cur" : ""));
+    const dot = h("span", "d");
+    if (!expired && (i < cur || (i === cur && i === 3))) { const s2 = document.createElementNS(SVGNS, "svg"); s2.setAttribute("viewBox", "0 0 24 24"); se("path", {d: "m5 12.5 4.5 4.5L19 7.5"}, s2); dot.append(s2); }
+    st.append(dot, h("span", "", expired && i === cur ? L.status.expired : L.stepLabels[i]));
+    box.append(st);
+  });
+  return box;
+}
+function threadCard(t) {
+  const L = UI[lang], r = t.root;
+  const c = h("div", "card thread");
+  c.id = "th-" + r.ID;
+  const head = h("div", "head");
+  const w1 = h("div", "who"); w1.append(avatar(r.From, null, true), h("span", "t1", r.From));
+  const w2 = h("div", "who"); w2.append(avatar(r.To, null, true), h("span", "t1", r.To));
+  head.append(w1, icon(t.items.length > 1 ? "i-swap" : "i-arrow", "i arrow"), w2, h("span", "grow"), h("span", "t3 when", L.threadCount(t.items.length) + " · " + t.items[t.items.length - 1].At));
+  const list = h("div", "msgs");
+  t.items.forEach(m => {
+    const mine = (m.FromRef && r.FromRef && m.FromRef.Code === r.FromRef.Code) || m.From === r.From;
+    const row = h("div", "mrow" + (mine ? "" : " r"));
+    const col = h("div", "col");
+    col.append(h("div", "bubble", m.Text), h("div", "t3", `${m.At} · ${m.ID}${m.Note ? L.note(m.Note) : ""}`));
+    row.append(avatar(m.From, null, true), col);
+    list.append(row);
+  });
+  c.append(head, list, stepper(r.StatusCode));
+  return c;
+}
+function openThread(m) {
+  go("messages");
+  const all = (lastData && lastData.Messages) || [];
+  const byId = new Map(all.map(x => [x.ID, x]));
+  let r = m, n = 0;
+  while (r.ReplyTo && byId.has(r.ReplyTo) && n++ < 20) r = byId.get(r.ReplyTo);
+  setTimeout(() => {
+    const el = $("th-" + r.ID);
+    if (!el) return;
+    el.scrollIntoView({behavior: "smooth", block: "center"});
+    el.classList.remove("flash"); void el.offsetWidth; el.classList.add("flash");
+    el.addEventListener("animationend", () => el.classList.remove("flash"), {once: true});
+  }, 120);
+}
 
 /* Count-up animation for stat numbers */
 function countTo(el, n) {
@@ -644,9 +969,12 @@ function render(d) {
   badge("bSessions", active.length); badge("bMessages", pending);
   // lists
   sync($("ovSessions"), active.slice(0, 6), s => s.Code + s.Agent, sessionCard, L.noSessions, "i-agents", sessionSig);
-  sync($("ovHistory"), hist.slice(0, 7), histKey, historyItem, L.noHistory, "i-activity");
+  renderFlow(d);
+  const locks = d.Locks || [];
+  $("cLocks").textContent = locks.length ? String(locks.length) : "";
+  sync($("locks"), locks, l => l.Path, lockRow, L.noLocks, "i-lock", l => JSON.stringify([l.Path, l.Rel, l.Holder, l.Waiters, L.since(l.SinceSecs || 0)]));
   sync($("sessions"), sessions, s => s.Code + s.Agent, sessionCard, L.noSessions, "i-agents", sessionSig);
-  sync($("messages"), msgs, m => m.ID, messageCard, L.noMessages, "i-chat");
+  sync($("messages"), buildThreads(msgs), t => t.root.ID, threadCard, L.noMessages, "i-chat", t => JSON.stringify(t.items));
   $("spawnsWrap").classList.toggle("hidden", !spawns.length);
   $("cSpawns").textContent = spawns.length ? String(spawns.length) : "";
   if (spawns.length) sync($("spawns"), spawns, j => j.ID, spawnCard);
@@ -700,6 +1028,7 @@ function go(p) {
   $("main").scrollTop = 0;
   // stretch the selection indicator like Fluent's NavigationView
   const ind = $("navInd"); ind.style.height = "28px"; moveInd(); setTimeout(() => { ind.style.height = "16px"; moveInd(); }, 160);
+  if (p === "overview" && lastData) { flowSig = ""; renderFlow(lastData); }
 }
 
 async function rpc(op) {
@@ -743,6 +1072,8 @@ $("toggle").onclick = async () => {
 };
 mq.addEventListener("change", applyTheme);
 addEventListener("resize", moveInd);
+let resizeT = 0;
+addEventListener("resize", () => { clearTimeout(resizeT); resizeT = setTimeout(() => { if (lastData && page === "overview") { flowSig = ""; renderFlow(lastData); } }, 150); });
 applyTheme();
 applyLabels();
 moveInd();
