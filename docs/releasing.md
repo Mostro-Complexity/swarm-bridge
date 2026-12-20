@@ -91,21 +91,17 @@ Not all end-to-end tests can run on GitHub-hosted runners:
 | Test Suite | Runs in CI? | Why / How to Run Locally |
 | --- | --- | --- |
 | `go test -race ./...`, `go vet ./...`, `GOOS=windows go vet ./...` | Yes (Ubuntu + Windows) | Pure Go, zero external dependencies |
-| `scripts/e2e.py` | Yes (Ubuntu) | Simulates all 3 agents' hook & MCP payloads in a temp dir |
+| `scripts/e2e.py` | Yes (Ubuntu + Windows) | Simulates all 3 agents' hook & MCP payloads in a temp dir |
 | `scripts/e2e_msg.py` | Yes (Ubuntu) | Tests hub, listeners, sidecar, panel, transcripts with mock wake commands |
+| `scripts/e2e_v3.py` | Yes (Ubuntu + Windows) | Tests English i18n, `lang`, `swarm_spawn`, bilingual panel, and SHA-256-verified `update` |
 | `scripts/e2e_install.py` (synthetic home) | Yes (Ubuntu) | Verifies install, repeat install, hot upgrade, doctor, uninstall |
 | `scripts/e2e_wsl.py` | Local only | Requires a live Windows + WSL 2 host |
 | `scripts/e2e_install.py --windows` | Local only | Requires a Windows host / WSL interop |
 | `scripts/e2e_claude.py` | Local only | Requires a real local `claude` CLI binary (uses mock API server) |
 | `scripts/e2e_codex.py` | Local only | Requires a real local `codex` binary (uses mock API server) |
 
-Before cutting a stable release (`vX.Y.0`) with changes to WSL relay, installer, or wake adapters, run the host-dependent scripts locally in temporary directories:
+Before cutting a stable release (`vX.Y.0`) with changes to WSL relay, installer, or wake adapters, run the safe host verification helper in isolated temporary directories:
 
 ```bash
-scripts/build.sh
-L="$PWD/dist/swarm-bridge-linux-amd64"
-W="$PWD/dist/swarm-bridge-windows-amd64.exe"
-python3 -I scripts/e2e_wsl.py "$L" "$W"
-python3 -I scripts/e2e_claude.py "$L" "$(command -v claude)"
-python3 -I scripts/e2e_codex.py "$L" "$(command -v codex)"
+python3 -I scripts/verify_host.py
 ```

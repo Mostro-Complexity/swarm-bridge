@@ -19,13 +19,15 @@ import (
 
 	"github.com/Mostro-Complexity/swarm-bridge/internal/client"
 	"github.com/Mostro-Complexity/swarm-bridge/internal/config"
+	"github.com/Mostro-Complexity/swarm-bridge/internal/i18n"
 	"github.com/Mostro-Complexity/swarm-bridge/internal/proto"
+	"github.com/Mostro-Complexity/swarm-bridge/internal/update"
 )
 
 type options struct {
-	dry, noWSL    bool
-	relay, distro string
-	agents        string
+	dry, noWSL, checkUpdate bool
+	relay, distro           string
+	agents                  string
 }
 
 func binPath() string {
@@ -103,30 +105,30 @@ func apply(t target, dry bool, stamp string, out io.Writer) (failed bool) {
 		var w *warn
 		switch {
 		case errors.Is(err, errRemove) && dry:
-			fmt.Fprintln(out, "  会删除 "+c.path)
+			fmt.Fprintln(out, i18n.T("  would remove ", "  会删除 ")+c.path)
 		case errors.Is(err, errRemove):
 			if err := os.Remove(c.path); err != nil {
-				fmt.Fprintf(out, "  删除 %s 失败：%v\n", c.path, err)
+				fmt.Fprintf(out, i18n.T("  failed to remove %s: %v\n", "  删除 %s 失败：%v\n"), c.path, err)
 				failed = true
 			} else {
 				_ = os.Remove(filepath.Dir(c.path)) // 目录空了才删得掉
-				fmt.Fprintln(out, "  已删除 "+c.path)
+				fmt.Fprintln(out, i18n.T("  removed ", "  已删除 ")+c.path)
 			}
 		case errors.As(err, &w):
-			fmt.Fprintln(out, "  注意："+w.msg)
+			fmt.Fprintln(out, i18n.T("  note: ", "  注意：")+w.msg)
 		case err != nil:
-			fmt.Fprintf(out, "  跳过 %s：%v（文件没有改动）\n", c.path, err)
+			fmt.Fprintf(out, i18n.T("  skipped %s: %v (file unchanged)\n", "  跳过 %s：%v（文件没有改动）\n"), c.path, err)
 			failed = true
 		case data == nil || (old != nil && string(data) == string(old)):
-			fmt.Fprintln(out, "  无需改动 "+c.path)
+			fmt.Fprintln(out, i18n.T("  unchanged ", "  无需改动 ")+c.path)
 		case dry:
-			fmt.Fprintln(out, "  会修改 "+c.path)
+			fmt.Fprintln(out, i18n.T("  would update ", "  会修改 ")+c.path)
 		default:
 			if _, err := writeFile(c.path, data, stamp); err != nil {
-				fmt.Fprintf(out, "  写入 %s 失败：%v\n", c.path, err)
+				fmt.Fprintf(out, i18n.T("  failed to write %s: %v\n", "  写入 %s 失败：%v\n"), c.path, err)
 				failed = true
 			} else {
-				fmt.Fprintln(out, "  已修改 "+c.path)
+				fmt.Fprintln(out, i18n.T("  updated ", "  已修改 ")+c.path)
 			}
 		}
 	}
@@ -186,11 +188,13 @@ func wanted(o options, name string) bool {
 func Run(cmd string, args []string, out io.Writer) error {
 	var o options
 	f := flag.NewFlagSet(cmd, flag.ContinueOnError)
-	f.BoolVar(&o.dry, "dry-run", false, "只显示会改什么")
-	f.BoolVar(&o.noWSL, "no-wsl", false, "不处理 WSL 发行版")
-	f.StringVar(&o.relay, "wsl-relay", "", "Windows 版程序在 WSL 里的路径")
-	f.StringVar(&o.distro, "distro", "", "WSL 发行版名")
-	f.StringVar(&o.agents, "agents", "", "只处理这些：claude,codex,antigravity")
+	f.SetOutput(out)
+	f.BoolVar(&o.dry, "dry-run", false, i18n.T("Preview changes without modifying files", "只显示会改什么"))
+	f.BoolVar(&o.noWSL, "no-wsl", false, i18n.T("Skip WSL distros", "不处理 WSL 发行版"))
+	f.BoolVar(&o.checkUpdate, "check-update", false, i18n.T("Check GitHub Releases for a newer version (doctor only)", "联网检查是否有新版本（仅 doctor）"))
+	f.StringVar(&o.relay, "wsl-relay", "", i18n.T("Path to Windows binary from inside WSL", "Windows 版程序在 WSL 里的路径"))
+	f.StringVar(&o.distro, "distro", "", i18n.T("WSL distro name", "WSL 发行版名"))
+	f.StringVar(&o.agents, "agents", "", i18n.T("Limit to agents: claude,codex,antigravity", "只处理这些：claude,codex,antigravity"))
 	if err := f.Parse(args); err != nil {
 		return err
 	}
@@ -209,7 +213,7 @@ func Run(cmd string, args []string, out io.Writer) error {
 
 func clientConfig(o options) config.Client {
 	old := config.Load()
-	c := config.Client{Env: old.Env, Relay: old.Relay, DriveMount: old.DriveMount, AntigravityPass: old.AntigravityPass}
+	c := config.Client{Env: old.Env, Relay: old.Relay, DriveMount: old.DriveMount, AntigravityPass: old.AntigravityPass, Lang: old.Lang}
 	if o.distro != "" {
 		c.Env = "wsl:" + o.distro
 	}
@@ -229,11 +233,14 @@ func install(e env, o options, out io.Writer) error {
 	stamp := time.Now().Format("20060102-150405")
 	cfg := clientConfig(o)
 	if config.IsWSL() && cfg.Relay == "" {
-		fmt.Fprintln(out, "提示：这里是 WSL。单独安装只能看到本发行版里的会话；要和 Windows 上的会话互通，请在 Windows 上运行安装命令。")
+		fmt.Fprintln(out, i18n.T(
+			"Note: running inside WSL. A standalone WSL install only coordinates sessions within this distro; to coordinate with Windows sessions too, run the Windows installer.",
+			"提示：这里是 WSL。单独安装只能看到本发行版里的会话；要和 Windows 上的会话互通，请在 Windows 上运行安装命令。",
+		))
 	}
 	if !o.dry {
 		if err := copySelf(filepath.FromSlash(e.bin)); err != nil {
-			return fmt.Errorf("复制程序失败：%w", err)
+			return fmt.Errorf(i18n.T("failed to copy binary: %w", "复制程序失败：%w"), err)
 		}
 		b, _ := json.MarshalIndent(cfg, "", "  ")
 		if err := os.WriteFile(filepath.Join(config.Home(), "client.json"), b, 0o600); err != nil {
@@ -243,7 +250,7 @@ func install(e env, o options, out io.Writer) error {
 		if cfg.Relay == "" {
 			stopHub()
 		}
-		fmt.Fprintln(out, "程序位置："+e.bin)
+		fmt.Fprintln(out, i18n.T("Binary installed at: ", "程序位置：")+e.bin)
 	}
 	failed, found, codexFound := false, 0, false
 	var expect []string
@@ -252,12 +259,12 @@ func install(e env, o options, out io.Writer) error {
 			continue
 		}
 		if !t.detected {
-			fmt.Fprintf(out, "%s：没有检测到，跳过\n", t.name)
+			fmt.Fprintf(out, i18n.T("%s: not detected, skipping\n", "%s：没有检测到，跳过\n"), t.name)
 			continue
 		}
 		found++
 		codexFound = codexFound || t.name == "codex"
-		fmt.Fprintln(out, t.name+"：")
+		fmt.Fprintln(out, t.name+i18n.T(":", "："))
 		if apply(t, o.dry, stamp, out) {
 			failed = true
 		} else {
@@ -277,25 +284,28 @@ func install(e env, o options, out io.Writer) error {
 	if o.dry {
 		return nil
 	}
-	fmt.Fprintln(out, "\n自检：")
+	fmt.Fprintln(out, i18n.T("\nSelf-check:", "\n自检："))
 	if err := ping(cfg); err != nil {
-		fmt.Fprintln(out, "  失败：中枢没有响应（"+err.Error()+"）。运行 swarm-bridge doctor 查看。")
+		fmt.Fprintln(out, i18n.T("  FAIL: hub not reachable (", "  失败：中枢没有响应（")+err.Error()+i18n.T("). Run `swarm-bridge doctor` to inspect.", "）。运行 swarm-bridge doctor 查看。"))
 		failed = true
 	} else {
-		fmt.Fprintln(out, "  中枢正常")
+		fmt.Fprintln(out, i18n.T("  Hub OK", "  中枢正常"))
 	}
 	if codexFound {
 		reportTrust(e, out)
 	}
 	if found > 0 {
-		fmt.Fprintln(out, "\n请注意：会话的目标（取自你最近一条提示的第一行）和正在改的文件名，可能被另一家 agent 查到，并随对话发给那一家的模型服务。\n不想参与的目录：swarm-bridge exclude <目录>")
-		fmt.Fprintln(out, "还需要：重启已经打开的 agent 应用。")
+		fmt.Fprintln(out, i18n.T(
+			"\nNote: session goals (first line of your latest prompt) and edited file paths may be shared with other local agents and sent to their model providers.\nExclude sensitive directories with: swarm-bridge exclude <dir>",
+			"\n请注意：会话的目标（取自你最近一条提示的第一行）和正在改的文件名，可能被另一家 agent 查到，并随对话发给那一家的模型服务。\n不想参与的目录：swarm-bridge exclude <目录>",
+		))
+		fmt.Fprintln(out, i18n.T("Next step: restart any already-open agent applications.", "还需要：重启已经打开的 agent 应用。"))
 		if expectsAgy(expect) {
 			reportSidecar(e, out)
 		}
 	}
 	if failed {
-		return errors.New("有步骤没有成功，见上面的说明")
+		return errors.New(i18n.T("some steps did not succeed; see messages above", "有步骤没有成功，见上面的说明"))
 	}
 	return nil
 }
@@ -316,22 +326,32 @@ func ping(cfg config.Client) error {
 
 func reportTrust(e env, out io.Writer) {
 	codex := findCodex(e.home, e.codexHome)
-	how := "在终端运行 codex，输入 /hooks，信任命令里带 swarm-bridge 的条目（Windows 桌面端也可以在设置 > Hooks 里找）"
+	how := i18n.T(
+		"run `codex`, enter `/hooks`, and trust entries containing `swarm-bridge` (or Settings > Hooks in Codex Desktop)",
+		"在终端运行 codex，输入 /hooks，信任命令里带 swarm-bridge 的条目（Windows 桌面端也可以在设置 > Hooks 里找）",
+	)
 	if codex == "" {
-		fmt.Fprintln(out, "  Codex：没找到 codex 命令，无法检查信任状态。请"+how+"。")
+		fmt.Fprintf(out, i18n.T("  Codex: codex CLI not found; cannot verify hook trust. Please %s.\n", "  Codex：没找到 codex 命令，无法检查信任状态。请%s。\n"), how)
 		return
 	}
 	trusted, total, err := codexTrust(codex, e.codexHome, e.home)
 	switch {
 	case err != nil:
-		fmt.Fprintf(out, "  Codex：读不到信任状态（%v）。请%s。\n", err, how)
+		fmt.Fprintf(out, i18n.T("  Codex: unable to read hook trust (%v). Please %s.\n", "  Codex：读不到信任状态（%v）。请%s。\n"), err, how)
 	case total == 0:
-		fmt.Fprintln(out, "  Codex：没有发现我们的 hook。")
+		fmt.Fprintln(out, i18n.T("  Codex: swarm-bridge hooks not detected.", "  Codex：没有发现我们的 hook。"))
 	case trusted < total:
-		fmt.Fprintf(out, "  Codex：%d 个 hook 里只有 %d 个已信任，未信任的会被直接跳过。请%s。\n", total, trusted, how)
+		fmt.Fprintf(out, i18n.T("  Codex: only %d of %d hooks trusted; untrusted hooks are skipped. Please %s.\n", "  Codex：%d 个 hook 里只有 %d 个已信任，未信任的会被直接跳过。请%s。\n"), trustArgs(trusted, total, how)...)
 	default:
-		fmt.Fprintf(out, "  Codex：%d 个 hook 都已信任\n", total)
+		fmt.Fprintf(out, i18n.T("  Codex: all %d hooks trusted\n", "  Codex：%d 个 hook 都已信任\n"), total)
 	}
+}
+
+func trustArgs(trusted, total int, how string) []any {
+	if i18n.Current() == "zh" {
+		return []any{total, trusted, how}
+	}
+	return []any{trusted, total, how}
 }
 
 func expectsAgy(keys []string) bool {
@@ -340,17 +360,23 @@ func expectsAgy(keys []string) bool {
 
 func reportSidecar(e env, out io.Writer) {
 	if sidecarEnabled(e.home) {
-		fmt.Fprintln(out, "  Antigravity：唤醒空闲对话已启用")
+		fmt.Fprintln(out, i18n.T("  Antigravity: idle-wake / spawn sidecar enabled", "  Antigravity：唤醒空闲对话已启用"))
 		return
 	}
-	fmt.Fprintln(out, "  Antigravity：要让空闲对话能被消息唤醒，还需在它的 Automations 里启用“Swarm Bridge 唤醒”（默认停用；不启用时消息在对方下一次活动时送到）。")
+	fmt.Fprintln(out, i18n.T(
+		`  Antigravity: to wake idle sessions (or spawn new ones), enable "Swarm Bridge 唤醒" in Antigravity Automations (disabled by default; without it, messages arrive on the session's next turn).`,
+		"  Antigravity：要让空闲对话能被消息唤醒，还需在它的 Automations 里启用“Swarm Bridge 唤醒”（默认停用；不启用时消息在对方下一次活动时送到）。",
+	))
 }
 
 // noteOthers 发现同类工具时只提示，不动它。
 func noteOthers(e env, out io.Writer) {
 	for _, p := range []string{filepath.Join(e.home, ".claude", "settings.json"), filepath.Join(e.codexHome, "config.toml"), filepath.Join(e.home, ".gemini", "config", "mcp_config.json")} {
 		if b, err := os.ReadFile(p); err == nil && strings.Contains(string(b), "multi-agent-bridge") {
-			fmt.Fprintf(out, "提示：%s 里装了 multi-agent-bridge，功能有重叠。本程序不会改动它。\n", p)
+			fmt.Fprintf(out, i18n.T(
+				"Note: multi-agent-bridge detected in %s (overlapping functionality). Swarm Bridge did not modify it.\n",
+				"提示：%s 里装了 multi-agent-bridge，功能有重叠。本程序不会改动它。\n",
+			), p)
 		}
 	}
 }
@@ -362,7 +388,7 @@ func uninstall(e env, o options, out io.Writer) error {
 		if !wanted(o, t.name) || !t.detected {
 			continue
 		}
-		fmt.Fprintln(out, t.name+"：")
+		fmt.Fprintln(out, t.name+i18n.T(":", "："))
 		failed = apply(t, o.dry, stamp, out) || failed
 	}
 	if runtime.GOOS == "windows" && !o.noWSL {
@@ -372,7 +398,7 @@ func uninstall(e env, o options, out io.Writer) error {
 		}
 	}
 	if failed {
-		return errors.New("有配置没有清理干净，程序保留着；处理后再运行一次 uninstall")
+		return errors.New(i18n.T("some configs could not be cleaned up; binary kept — fix above and rerun uninstall", "有配置没有清理干净，程序保留着；处理后再运行一次 uninstall"))
 	}
 	if o.dry {
 		return nil
@@ -397,14 +423,14 @@ func uninstall(e env, o options, out io.Writer) error {
 		_ = os.Remove(f)
 	}
 	if exists(filepath.FromSlash(e.bin)) {
-		fmt.Fprintln(out, "程序文件还在使用中，没有删掉；关掉 agent 应用后可以手动删除 "+e.bin)
+		fmt.Fprintln(out, i18n.T("Binary is still in use and could not be removed; close agent apps and delete ", "程序文件还在使用中，没有删掉；关掉 agent 应用后可以手动删除 ")+e.bin)
 	}
 	_ = os.Remove(filepath.Join(config.Home(), "bin"))
 	_ = os.Remove(config.Home())
 	if exists(filepath.Join(config.Home(), "backups")) {
-		fmt.Fprintln(out, "改动前的备份保留在 "+filepath.Join(config.Home(), "backups"))
+		fmt.Fprintln(out, i18n.T("Pre-change backups kept in ", "改动前的备份保留在 ")+filepath.Join(config.Home(), "backups"))
 	}
-	fmt.Fprintln(out, "已卸载。重启已经打开的 agent 应用。")
+	fmt.Fprintln(out, i18n.T("Uninstalled. Restart any already-open agent applications.", "已卸载。重启已经打开的 agent 应用。"))
 	return nil
 }
 
@@ -430,7 +456,10 @@ func configProblems(e env, o options, out io.Writer) (bad bool) {
 		}
 		if len(missing) > 0 {
 			bad = true
-			fmt.Fprintf(out, "注意：%s 的配置缺失或过期（%s），运行 swarm-bridge install 修复\n", t.name, strings.Join(missing, ", "))
+			fmt.Fprintf(out, i18n.T(
+				"Warning: %s config is missing or outdated (%s). Run `swarm-bridge install` to repair.\n",
+				"注意：%s 的配置缺失或过期（%s），运行 swarm-bridge install 修复\n",
+			), t.name, strings.Join(missing, ", "))
 		}
 	}
 	if b, err := os.ReadFile(filepath.Join(e.home, ".claude", "settings.json")); err == nil {
@@ -439,12 +468,18 @@ func configProblems(e env, o options, out io.Writer) (bad bool) {
 		}
 		if json.Unmarshal(b, &s) == nil && s.DisableAllHooks {
 			bad = true
-			fmt.Fprintln(out, "注意：Claude 的设置里开了 disableAllHooks，保护没有生效")
+			fmt.Fprintln(out, i18n.T(
+				"Warning: Claude settings has disableAllHooks=true; protection is inactive.",
+				"注意：Claude 的设置里开了 disableAllHooks，保护没有生效",
+			))
 		}
 	}
 	if _, err := exec.LookPath("git"); err != nil {
 		bad = true
-		fmt.Fprintln(out, "注意：找不到 git，git 操作保护不会生效")
+		fmt.Fprintln(out, i18n.T(
+			"Warning: git not found in PATH; Git operation guard is inactive.",
+			"注意：找不到 git，git 操作保护不会生效",
+		))
 	}
 	return bad
 }
@@ -458,16 +493,16 @@ func Check(out io.Writer) {
 
 func doctor(e env, o options, out io.Writer) error {
 	cfg := config.Load()
-	fmt.Fprintf(out, "版本 %s，环境 %s\n", config.Version, cfg.Env)
+	fmt.Fprintf(out, i18n.T("Version %s, env %s, lang %s\n", "版本 %s，环境 %s，语言 %s\n"), config.Version, cfg.Env, i18n.Resolve(cfg.Lang))
 	bad := false
 	if !exists(filepath.FromSlash(e.bin)) {
-		fmt.Fprintln(out, "程序不在 "+e.bin+"：请运行 install。")
+		fmt.Fprintln(out, i18n.T("Binary missing at ", "程序不在 ")+e.bin+i18n.T(": run `install`.", "：请运行 install。"))
 		bad = true
 	}
 	if configProblems(e, o, out) {
 		bad = true
 	} else {
-		fmt.Fprintln(out, "配置完整")
+		fmt.Fprintln(out, i18n.T("Configuration complete", "配置完整"))
 	}
 	for _, t := range e.targets() {
 		if t.name == "codex" && t.detected && wanted(o, t.name) {
@@ -478,22 +513,39 @@ func doctor(e env, o options, out io.Writer) error {
 		}
 	}
 	if err := ping(cfg); err != nil {
-		fmt.Fprintln(out, "中枢没有响应："+err.Error())
-		return errors.New("自检没有通过")
+		fmt.Fprintln(out, i18n.T("Hub not reachable: ", "中枢没有响应：")+err.Error())
+		return errors.New(i18n.T("self-check failed", "自检没有通过"))
 	}
-	fmt.Fprintln(out, "中枢正常")
+	fmt.Fprintln(out, i18n.T("Hub OK", "中枢正常"))
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	if r, err := client.Call(ctx, cfg, proto.Request{Op: "status", Reason: "full"}); err == nil {
-		if i := strings.Index(r.Text, "hook 最近一次运行"); i >= 0 {
-			fmt.Fprint(out, r.Text[i:])
+		for _, heading := range []string{"hook 最近一次运行", "Last hook activity"} {
+			if i := strings.Index(r.Text, heading); i >= 0 {
+				fmt.Fprint(out, r.Text[i:])
+				break
+			}
+		}
+	}
+	if o.checkUpdate {
+		uCtx, uCancel := context.WithTimeout(context.Background(), 15*time.Second)
+		defer uCancel()
+		if tag, url, newer, err := update.CheckLatest(uCtx, false); err != nil {
+			fmt.Fprintf(out, i18n.T("Update check failed: %v\n", "检查更新失败：%v\n"), err)
+		} else if newer {
+			fmt.Fprintf(out, i18n.T("Update available: %s (%s). Run `swarm-bridge update`.\n", "发现新版本：%s（%s）。运行 `swarm-bridge update` 升级。\n"), tag, url)
+		} else {
+			fmt.Fprintf(out, i18n.T("Up to date (%s).\n", "已是最新版本（%s）。\n"), tag)
 		}
 	}
 	if runtime.GOOS == "windows" && !o.noWSL {
-		fmt.Fprintln(out, "WSL 里的配置请在对应发行版运行：~/.swarm-bridge/bin/swarm-bridge doctor")
+		fmt.Fprintln(out, i18n.T(
+			"To check WSL distros, run inside each distro: ~/.swarm-bridge/bin/swarm-bridge doctor",
+			"WSL 里的配置请在对应发行版运行：~/.swarm-bridge/bin/swarm-bridge doctor",
+		))
 	}
 	if bad {
-		return errors.New("自检没有通过")
+		return errors.New(i18n.T("self-check failed", "自检没有通过"))
 	}
 	return nil
 }

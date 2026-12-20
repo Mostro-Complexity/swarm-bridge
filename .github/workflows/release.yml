@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   windows-verify:
-    name: Verify Windows unit tests
+    name: Verify Windows tests & native e2e
     runs-on: windows-latest
     steps:
       - name: Checkout
@@ -26,6 +26,16 @@ jobs:
         run: |
           go test -count=1 ./...
           go vet ./...
+
+      - name: Build Windows binary & run native Windows e2e
+        shell: pwsh
+        run: |
+          $env:CGO_ENABLED = "0"
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          $ver = "${{ github.ref_name }}".TrimStart("v")
+          go build -trimpath -ldflags="-s -w -X github.com/Mostro-Complexity/swarm-bridge/internal/config.Version=$ver" -o dist\swarm-bridge-windows-amd64.exe .\cmd\swarm-bridge
+          python -I scripts/e2e.py dist/swarm-bridge-windows-amd64.exe
+          python -I scripts/e2e_v3.py dist/swarm-bridge-windows-amd64.exe
 
   release:
     name: Build, test & publish GitHub Release
@@ -87,6 +97,7 @@ jobs:
         run: |
           python3 -I scripts/e2e.py dist/swarm-bridge-linux-amd64
           python3 -I scripts/e2e_msg.py dist/swarm-bridge-linux-amd64
+          python3 -I scripts/e2e_v3.py dist/swarm-bridge-linux-amd64
           FAKE_HOME="$(mktemp -d)"
           mkdir -p "$FAKE_HOME/.claude" "$FAKE_HOME/.codex" "$FAKE_HOME/.gemini/config"
           printf '{}\n' > "$FAKE_HOME/.claude/settings.json"
@@ -163,27 +174,25 @@ jobs:
 
           lines.append("## Quick Install / Upgrade\n")
           lines.append(
-              "### Windows (including WSL 2)\n\n"
-              "Download `swarm-bridge-windows-amd64.exe` and run in PowerShell:\n\n"
+              "### One-Command Verified Install\n\n"
+              "**Windows (PowerShell — configures Windows + all WSL 2 distros):**\n"
               "```powershell\n"
-              "# Optional: preview which config files will be updated\n"
-              ".\\swarm-bridge-windows-amd64.exe install --dry-run\n\n"
-              "# Install or upgrade (backs up existing configs to %USERPROFILE%\\.swarm-bridge\\backups\\)\n"
-              ".\\swarm-bridge-windows-amd64.exe install\n"
+              f"irm https://raw.githubusercontent.com/{repo}/main/scripts/install.ps1 | iex\n"
               "```\n\n"
-              "### Linux (x86-64)\n\n"
+              "**Linux (x86-64):**\n"
               "```bash\n"
-              f"curl -fLO https://github.com/{repo}/releases/download/{tag}/swarm-bridge-linux-amd64\n"
-              f"curl -fLO https://github.com/{repo}/releases/download/{tag}/SHA256SUMS.txt\n"
-              "sha256sum --ignore-missing -c SHA256SUMS.txt\n"
-              "chmod +x swarm-bridge-linux-amd64\n"
-              "./swarm-bridge-linux-amd64 install --dry-run\n"
-              "./swarm-bridge-linux-amd64 install\n"
+              f"curl -fsSL https://raw.githubusercontent.com/{repo}/main/scripts/install.sh | bash\n"
+              "```\n\n"
+              "### Upgrading an Existing Installation\n\n"
+              "If you already have `v0.3.0+` installed, run:\n"
+              "```bash\n"
+              "~/.swarm-bridge/bin/swarm-bridge update   # Linux/WSL\n"
+              "%USERPROFILE%\\.swarm-bridge\\bin\\swarm-bridge.exe update  # Windows\n"
               "```\n\n"
               "### Post-Install Checklist\n\n"
               "1. **Restart** any already-open agent applications (Claude Code, Codex, Antigravity) so new hooks and MCP tools load.\n"
               "2. **Codex**: run `codex` and enter `/hooks` to trust the `swarm-bridge` entries (once on Windows and once per WSL distro; untrusted hooks are skipped by Codex).\n"
-              "3. **Antigravity (optional idle wake)**: enable **Swarm Bridge 唤醒** in Antigravity Automations (disabled by default; without it, messages to idle sessions are delivered on their next activity).\n"
+              "3. **Antigravity (optional idle wake & spawning)**: enable **Swarm Bridge 唤醒** in Antigravity Automations (disabled by default).\n"
           )
 
           lines.append("## Checksums (`SHA256SUMS.txt`)\n")
@@ -197,12 +206,11 @@ jobs:
 
           lines.append("## Status & Known Limitations\n")
           lines.append(
-              "- **Verified**: Automated unit tests and end-to-end tests (`e2e.py`, `e2e_msg.py`, `e2e_install.py`) run on every release. "
+              "- **Verified in CI & tests**: Automated unit tests and end-to-end tests (`e2e.py`, `e2e_msg.py`, `e2e_v3.py`, `e2e_install.py`) run on both Ubuntu Linux and native Windows (`windows-latest`) on every release. "
               "Idle session wake for Claude Desktop and Codex Desktop has been verified in WSL sessions.\n"
-              "- **Not yet verified on real hosts / experimental**:\n"
-              "  - Antigravity idle wake relies on a user-enabled sidecar background process; currently verified only with mock `agentapi` commands, not yet confirmed end-to-end on a live Antigravity instance.\n"
-              "  - Native Windows agent sessions and Linux desktop apps have not yet been fully verified end-to-end.\n"
-              "  - Spawning brand-new sessions for another agent is not implemented yet (planned for a future version).\n"
+              "- **Pending live desktop host verification**:\n"
+              "  - Antigravity sidecar idle wake and new-conversation spawning (`agentapi`) are verified with mock `agentapi` commands; live Antigravity host verification is pending.\n"
+              "  - Real desktop GUI apps on native Windows and Linux desktops have not yet been verified end-to-end (native Windows binary/hub/hook/MCP/spawn/update E2E passes on `windows-latest` CI).\n"
               "- **Technical constraints**:\n"
               "  - Direct shell file edits (e.g., `sed -i`, code generators) cannot be blocked preemptively; Swarm Bridge notifies both sessions afterward, and those edits are outside Git guard tracking.\n"
               "  - Git commands hidden inside shell scripts or aliases are not detected.\n"

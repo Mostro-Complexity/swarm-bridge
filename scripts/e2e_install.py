@@ -27,11 +27,11 @@ os.makedirs(home + "/.claude", exist_ok=True)
 os.makedirs(home + "/.codex", exist_ok=True)
 os.makedirs(home + "/.gemini/config", exist_ok=True)
 if WINDOWS:
-    env = dict(os.environ, USERPROFILE=home, WSLENV="USERPROFILE/p")
+    env = dict(os.environ, USERPROFILE=home, WSLENV="USERPROFILE/p:SWARM_BRIDGE_LANG", SWARM_BRIDGE_LANG="zh")
     state = home + "/.swarm-bridge"
 else:
     state = root + "/state"
-    env = dict(os.environ, HOME=home, SWARM_BRIDGE_HOME=state, CODEX_HOME=home + "/.codex")
+    env = dict(os.environ, HOME=home, SWARM_BRIDGE_HOME=state, CODEX_HOME=home + "/.codex", SWARM_BRIDGE_LANG="zh")
 
 
 def check(name, cond, detail=""):

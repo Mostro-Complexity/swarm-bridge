@@ -70,6 +70,15 @@ type Request struct {
 	Msg       string `json:"msg,omitempty"`
 	Listener  string `json:"listener,omitempty"`
 	NoSpawn   bool   `json:"noSpawn,omitempty"` // 中枢没在运行就算了，不要拉起来
+	Lang      string `json:"lang,omitempty"`    // 调用方期望的语言（en | zh）
+
+	// Cross-agent session spawn fields
+	Agent    string `json:"agent,omitempty"`
+	Dir      string `json:"dir,omitempty"`
+	Title    string `json:"title,omitempty"`
+	SpawnID  string `json:"spawnId,omitempty"`
+	SpawnOK  bool   `json:"spawnOk,omitempty"`
+	ByUser   bool   `json:"byUser,omitempty"` // 直接由用户从 CLI 发起
 }
 
 type Response struct {
@@ -83,6 +92,13 @@ type Response struct {
 	Stop     string            `json:"stop,omitempty"`    // 监听进程该退出了
 	Session  string            `json:"session,omitempty"` // deliver：消息该送给哪个会话
 	Ids      []string          `json:"ids,omitempty"`
+
+	// Cross-agent session spawn response fields
+	SpawnID     string `json:"spawnId,omitempty"`
+	SpawnMode   string `json:"spawnMode,omitempty"`   // "local" | "sidecar"
+	SpawnPrompt string `json:"spawnPrompt,omitempty"` // framed prompt ready for execution
+	SpawnDir    string `json:"spawnDir,omitempty"`
+	SpawnTitle  string `json:"spawnTitle,omitempty"`
 }
 
 // Defang 让别处来的文字不能冒充系统提示的标签。

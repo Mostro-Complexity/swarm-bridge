@@ -3,6 +3,7 @@
 package client
 
 import (
+	"os"
 	"os/exec"
 	"path/filepath"
 	"syscall"
@@ -26,4 +27,39 @@ func Detach(exe string, args ...string) (err error) {
 		}
 	}
 	return err
+}
+
+// DetachIn launches a detached background process in dir with optional extraEnv and logFile output.
+func DetachIn(exe, dir, logFile string, extraEnv []string, args ...string) (pid int, err error) {
+	var lf *os.File
+	if logFile != "" {
+		if err := os.MkdirAll(filepath.Dir(logFile), 0o700); err == nil {
+			if f, err := os.OpenFile(logFile, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600); err == nil {
+				lf = f
+				defer lf.Close()
+			}
+		}
+	}
+	for _, flags := range []uint32{detachedProcess | newProcessGroup | breakawayFromJob, detachedProcess | newProcessGroup} {
+		cmd := exec.Command(exe, args...)
+		if dir != "" {
+			cmd.Dir = dir
+		} else {
+			cmd.Dir = filepath.Dir(exe)
+		}
+		if len(extraEnv) > 0 {
+			cmd.Env = append(os.Environ(), extraEnv...)
+		}
+		if lf != nil {
+			cmd.Stdout = lf
+			cmd.Stderr = lf
+		}
+		cmd.SysProcAttr = &syscall.SysProcAttr{CreationFlags: flags, HideWindow: true}
+		if err = cmd.Start(); err == nil {
+			pid = cmd.Process.Pid
+			_ = cmd.Process.Release()
+			return pid, nil
+		}
+	}
+	return 0, err
 }

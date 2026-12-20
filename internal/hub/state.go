@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Mostro-Complexity/swarm-bridge/internal/i18n"
 	"github.com/Mostro-Complexity/swarm-bridge/internal/proto"
 )
 
@@ -65,24 +66,28 @@ type Entry struct {
 }
 
 type State struct {
-	Sessions  map[string]*Session
-	Claims    map[string]*Claim // 文件 key
-	Dirty     map[string]*Dirty // 文件 key + "|" + 会话
-	Tickets   map[string]*Ticket
-	Watchers  map[string]map[string]bool // 文件 key -> 等它释放的会话
-	Agents    map[string]time.Time       // "agent|env" -> hook 最近一次运行
-	Expected  map[string]time.Time       // "agent|env" -> 安装时间
-	History   []Entry
-	Messages  map[string]*Message
-	Listeners map[string]*Listener
-	Shared    []string // 允许别的 agent 读对话内容的目录
-	WakeHours int      // 空闲多久内唤醒：0 默认，负数关闭
-	Paused    bool
-	Excluded  []string // 归一后的目录
+	Sessions     map[string]*Session
+	Claims       map[string]*Claim // 文件 key
+	Dirty        map[string]*Dirty // 文件 key + "|" + 会话
+	Tickets      map[string]*Ticket
+	Watchers     map[string]map[string]bool // 文件 key -> 等它释放的会话
+	Agents       map[string]time.Time       // "agent|env" -> hook 最近一次运行
+	Expected     map[string]time.Time       // "agent|env" -> 安装时间
+	History      []Entry
+	Messages     map[string]*Message
+	Listeners    map[string]*Listener
+	Sidecars     map[string]time.Time // "agent|env" -> last sidecar heartbeat
+	Spawns       map[string]*SpawnJob
+	Shared       []string // 允许别的 agent 读对话内容的目录
+	SpawnAllowed []string // 允许别的 agent 开新会话的目录
+	WakeHours    int      // 空闲多久内唤醒：0 默认，负数关闭
+	Paused       bool
+	Excluded     []string // 归一后的目录
 	// ClaimMinutes 是用户设的占用超时，0 表示默认值。
 	ClaimMinutes int
 
-	now func() time.Time
+	now  func() time.Time
+	lang string
 }
 
 func NewState() *State {
@@ -119,10 +124,26 @@ func (s *State) init() {
 	if s.Listeners == nil {
 		s.Listeners = map[string]*Listener{}
 	}
+	if s.Sidecars == nil {
+		s.Sidecars = map[string]time.Time{}
+	}
+	if s.Spawns == nil {
+		s.Spawns = map[string]*SpawnJob{}
+	}
 	if s.now == nil {
 		s.now = time.Now
 	}
 }
+
+// SetLang updates the active response language for the current RPC call.
+func (s *State) SetLang(lang string) {
+	if l := i18n.Normalize(lang); l != "" {
+		s.lang = l
+	}
+}
+
+func (s *State) t(en, zh string) string { return i18n.TL(s.lang, en, zh) }
+func (s *State) isZH() bool             { return i18n.IsZH(s.lang) }
 
 const alphabet = "abcdefghjkmnpqrstuvwxyz23456789"
 
@@ -166,11 +187,15 @@ func EnvName(e string) string {
 func (s *State) label(key string) string {
 	x := s.Sessions[key]
 	if x == nil {
-		return "另一个会话"
+		return s.t("another session", "另一个会话")
 	}
 	l := s.who(key)
 	if g := x.quoted(); g != "" {
-		l += "（对方自述在做：「" + g + "」）"
+		if s.isZH() {
+			l += "（对方自述在做：「" + g + "」）"
+		} else {
+			l += ` (stated goal: "` + g + `")`
+		}
 	}
 	return l
 }
@@ -179,14 +204,17 @@ func (s *State) label(key string) string {
 func (s *State) who(key string) string {
 	x := s.Sessions[key]
 	if x == nil {
-		return "另一个会话"
+		return s.t("another session", "另一个会话")
 	}
-	return fmt.Sprintf("%s（%s）会话 %s", AgentName(x.Agent), EnvName(x.Env), x.Code)
+	if s.isZH() {
+		return fmt.Sprintf("%s（%s）会话 %s", AgentName(x.Agent), EnvName(x.Env), x.Code)
+	}
+	return fmt.Sprintf("%s (%s) session %s", AgentName(x.Agent), EnvName(x.Env), x.Code)
 }
 
 // quoted 是给别的会话看的目标：对方可以随意填写，不能让它跳出引号或冒充系统标签。
 func (x *Session) quoted() string {
-	return proto.Defang(strings.NewReplacer("「", "『", "」", "』", "<", "‹", ">", "›").Replace(x.goal()))
+	return proto.Defang(strings.NewReplacer("「", "『", "」", "』", `"`, `'`, "<", "‹", ">", "›").Replace(x.goal()))
 }
 
 func (x *Session) goal() string {
@@ -198,15 +226,26 @@ func (x *Session) goal() string {
 
 func (s *State) ago(t time.Time) string {
 	d := s.now().Sub(t)
+	if s.isZH() {
+		switch {
+		case d < time.Minute:
+			return "刚刚"
+		case d < time.Hour:
+			return fmt.Sprintf("%d 分钟前", int(d.Minutes()))
+		case d < 48*time.Hour:
+			return fmt.Sprintf("%d 小时前", int(d.Hours()))
+		}
+		return fmt.Sprintf("%d 天前", int(d.Hours()/24))
+	}
 	switch {
 	case d < time.Minute:
-		return "刚刚"
+		return "just now"
 	case d < time.Hour:
-		return fmt.Sprintf("%d 分钟前", int(d.Minutes()))
+		return fmt.Sprintf("%dm ago", int(d.Minutes()))
 	case d < 48*time.Hour:
-		return fmt.Sprintf("%d 小时前", int(d.Hours()))
+		return fmt.Sprintf("%dh ago", int(d.Hours()))
 	}
-	return fmt.Sprintf("%d 天前", int(d.Hours()/24))
+	return fmt.Sprintf("%dd ago", int(d.Hours()/24))
 }
 
 func (s *State) note(session, text string) {
@@ -234,7 +273,10 @@ func (s *State) release(key string) {
 	delete(s.Claims, key)
 	for w := range s.Watchers[key] {
 		if w != c.Session {
-			s.note(w, fmt.Sprintf("Swarm Bridge：%s 已经释放，可以修改了。", c.File.Path))
+			s.note(w, fmt.Sprintf(s.t(
+				"Swarm Bridge: %s has been released and is ready to edit.",
+				"Swarm Bridge：%s 已经释放，可以修改了。",
+			), c.File.Path))
 		}
 	}
 	delete(s.Watchers, key)
@@ -244,6 +286,7 @@ func (s *State) release(key string) {
 func (s *State) Sweep() {
 	now := s.now()
 	s.sweepMessages()
+	s.sweepSpawns()
 	for k, c := range s.Claims {
 		if now.Sub(c.Last) > s.claimTTL() {
 			s.release(k)
@@ -341,7 +384,7 @@ func (s *State) Apply(e *proto.Event) proto.Response {
 		x.State = "idle"
 		x.Told = true
 		if !x.Ephemeral {
-			r.Notes = append(r.Notes, intro(x.Code))
+			r.Notes = append(r.Notes, s.intro(x.Code))
 		}
 	case proto.Prompt:
 		x.State = "running"
@@ -415,7 +458,7 @@ func (s *State) Apply(e *proto.Event) proto.Response {
 		if !x.Told && !x.Ephemeral {
 			x.Told = true
 			if e.Kind != proto.SessionStart {
-				r.Notes = append(r.Notes, intro(x.Code))
+				r.Notes = append(r.Notes, s.intro(x.Code))
 			}
 		}
 		if !s.Paused {
@@ -426,8 +469,18 @@ func (s *State) Apply(e *proto.Event) proto.Response {
 	return r
 }
 
-func intro(code string) string {
-	return fmt.Sprintf("Swarm Bridge 已启用，本会话代号 %s。改文件或执行 git 操作被拦下时按提示处理；swarm_status 查看其他会话，swarm_send 给它们发消息（me 填本代号），swarm_goal 可写一句当前目标。", code)
+func (s *State) intro(code string) string {
+	return fmt.Sprintf(s.t(
+		"Swarm Bridge is active; this session code is %s. Follow the prompt instructions if a file edit or git command is blocked; use swarm_status to inspect peers, swarm_send to message them (pass me=\"%s\"), swarm_spawn to launch a peer session in an allowed directory, and swarm_goal to share a one-line objective.",
+		"Swarm Bridge 已启用，本会话代号 %s。改文件或执行 git 操作被拦下时按提示处理；swarm_status 查看其他会话，swarm_send 给它们发消息（me 填本代号），swarm_spawn 可在已允许的目录里新开其他 agent 会话，swarm_goal 可写一句当前目标。",
+	), s.introArgs(code)...)
+}
+
+func (s *State) introArgs(code string) []any {
+	if s.isZH() {
+		return []any{code}
+	}
+	return []any{code, code}
 }
 
 // later 把这个回调带不出去的提醒留到下一次。
@@ -451,7 +504,10 @@ func (s *State) preEdit(x *Session, e *proto.Event, files []proto.File, r *proto
 		}
 		for _, c := range s.Claims {
 			if c.Session != x.Key && f.Repo != "" && c.File.Repo == f.Repo && c.File.Rel == f.Rel && c.File.Tree != f.Tree {
-				r.Notes = append(r.Notes, fmt.Sprintf("Swarm Bridge 提示：%s 正在另一个 worktree 里修改 %s，将来合并时可能冲突。", s.label(c.Session), f.Rel))
+				r.Notes = append(r.Notes, fmt.Sprintf(s.t(
+					"Swarm Bridge notice: %s is editing %s in another worktree; merging later may conflict.",
+					"Swarm Bridge 提示：%s 正在另一个 worktree 里修改 %s，将来合并时可能冲突。",
+				), s.label(c.Session), f.Rel))
 			}
 		}
 	}
@@ -461,25 +517,41 @@ func (s *State) preEdit(x *Session, e *proto.Event, files []proto.File, r *proto
 		if t == nil {
 			t = s.ticket(x.Key, "", keys)
 			var b strings.Builder
-			b.WriteString("Swarm Bridge 拦下了这次修改，文件正在被另一个会话修改：\n")
+			b.WriteString(s.t(
+				"Swarm Bridge blocked this edit because the file is currently being edited by another session:\n",
+				"Swarm Bridge 拦下了这次修改，文件正在被另一个会话修改：\n",
+			))
 			for _, c := range blocked {
-				fmt.Fprintf(&b, "- %s：%s，%s开始改\n", c.File.Path, s.label(c.Session), s.ago(c.Since))
+				if s.isZH() {
+					fmt.Fprintf(&b, "- %s：%s，%s开始改\n", c.File.Path, s.label(c.Session), s.ago(c.Since))
+				} else {
+					fmt.Fprintf(&b, "- %s: %s (started %s)\n", c.File.Path, s.label(c.Session), s.ago(c.Since))
+				}
 				if s.Watchers[c.File.Key] == nil {
 					s.Watchers[c.File.Key] = map[string]bool{}
 				}
 				s.Watchers[c.File.Key][x.Key] = true
 			}
-			fmt.Fprintf(&b, "可以：\n1. 等对方改完：调用 swarm_wait，ticket=\"%s\"\n2. 先做别的，文件释放后会在下一次操作时告诉你\n3. 确实要现在改：调用 swarm_override，ticket=\"%s\" 并写明理由，然后重新执行同一修改（只放行一次）\n直接重试仍会被拦下。", t.ID, t.ID)
+			fmt.Fprintf(&b, s.t(
+				"Options:\n1. Wait for release: call swarm_wait, ticket=\"%s\"\n2. Work on something else — you will be notified on your next step once released\n3. Must edit now: call swarm_override, ticket=\"%s\", reason=\"...\" and retry the same edit (one-time pass)\nRetrying directly will still be blocked.",
+				"可以：\n1. 等对方改完：调用 swarm_wait，ticket=\"%s\"\n2. 先做别的，文件释放后会在下一次操作时告诉你\n3. 确实要现在改：调用 swarm_override，ticket=\"%s\" 并写明理由，然后重新执行同一修改（只放行一次）\n直接重试仍会被拦下。",
+			), t.ID, t.ID)
 			r.Deny = b.String()
-			s.log("拦下", x.Key, keyNames(blocked), "")
+			s.log("block", x.Key, keyNames(blocked), "")
 			return
 		}
 		delete(s.Tickets, t.ID)
 		for _, c := range blocked {
-			s.note(c.Session, fmt.Sprintf("Swarm Bridge：%s 说明理由后也修改了 %s。理由：%s", s.label(x.Key), c.File.Path, t.Reason))
-			r.Notes = append(r.Notes, fmt.Sprintf("Swarm Bridge：已放行这一次。%s 仍在改 %s，请避免覆盖对方的改动。", s.label(c.Session), c.File.Path))
+			s.note(c.Session, fmt.Sprintf(s.t(
+				"Swarm Bridge: %s also edited %s after providing a reason. Reason: %s",
+				"Swarm Bridge：%s 说明理由后也修改了 %s。理由：%s",
+			), s.label(x.Key), c.File.Path, t.Reason))
+			r.Notes = append(r.Notes, fmt.Sprintf(s.t(
+				"Swarm Bridge: one-time override granted. %s is still editing %s; avoid overwriting their changes.",
+				"Swarm Bridge：已放行这一次。%s 仍在改 %s，请避免覆盖对方的改动。",
+			), s.label(c.Session), c.File.Path))
 		}
-		s.log("放行", x.Key, keyNames(blocked), t.Reason)
+		s.log("override", x.Key, keyNames(blocked), t.Reason)
 	}
 	u := &Use{At: s.now()}
 	for _, f := range files {
@@ -626,21 +698,34 @@ func (s *State) GitGate(e *proto.Event, sig, desc string, keys, clean []string) 
 	if t := s.approved(x.Key, sig, nil); t != nil {
 		delete(s.Tickets, t.ID)
 		for _, o := range names {
-			s.note(o, fmt.Sprintf("Swarm Bridge：%s 说明理由后执行了 %s，你的这些改动可能受影响：%s。理由：%s", s.label(x.Key), desc, strings.Join(owners[o], ", "), t.Reason))
+			s.note(o, fmt.Sprintf(s.t(
+				"Swarm Bridge: %s ran %s after providing a reason; your uncommitted edits may be affected: %s. Reason: %s",
+				"Swarm Bridge：%s 说明理由后执行了 %s，你的这些改动可能受影响：%s。理由：%s",
+			), s.label(x.Key), desc, strings.Join(owners[o], ", "), t.Reason))
 		}
-		r.Notes = append(r.Notes, "Swarm Bridge：已放行这一次。")
-		s.log("放行", x.Key, desc, t.Reason)
+		r.Notes = append(r.Notes, s.t("Swarm Bridge: one-time override granted.", "Swarm Bridge：已放行这一次。"))
+		s.log("override", x.Key, desc, t.Reason)
 		return r
 	}
 	t := s.ticket(x.Key, sig, nil)
 	var b strings.Builder
-	fmt.Fprintf(&b, "Swarm Bridge 拦下了 %s：它会影响其他会话还没提交的改动。\n", desc)
+	fmt.Fprintf(&b, s.t(
+		"Swarm Bridge blocked %s: it would affect uncommitted edits owned by another session.\n",
+		"Swarm Bridge 拦下了 %s：它会影响其他会话还没提交的改动。\n",
+	), desc)
 	for _, o := range names {
-		fmt.Fprintf(&b, "- %s：%s\n", s.label(o), strings.Join(owners[o], ", "))
+		if s.isZH() {
+			fmt.Fprintf(&b, "- %s：%s\n", s.label(o), strings.Join(owners[o], ", "))
+		} else {
+			fmt.Fprintf(&b, "- %s: %s\n", s.label(o), strings.Join(owners[o], ", "))
+		}
 	}
-	fmt.Fprintf(&b, "提交时请按文件名添加自己改的文件（git add <文件>；git commit -- <文件>）。\n确实要执行：调用 swarm_override，ticket=\"%s\" 并写明理由，然后重新执行同一条命令（只放行一次）。直接重试仍会被拦下。", t.ID)
+	fmt.Fprintf(&b, s.t(
+		"Stage and commit only your own files by path (git add <file>; git commit -- <file>).\nTo proceed anyway: call swarm_override, ticket=\"%s\", reason=\"...\" and rerun the exact same command (one-time pass). Retrying directly will still be blocked.",
+		"提交时请按文件名添加自己改的文件（git add <文件>；git commit -- <文件>）。\n确实要执行：调用 swarm_override，ticket=\"%s\" 并写明理由，然后重新执行同一条命令（只放行一次）。直接重试仍会被拦下。",
+	), t.ID)
 	r.Deny = b.String()
-	s.log("拦下", x.Key, desc, "")
+	s.log("block", x.Key, desc, "")
 	return r
 }
 
@@ -661,9 +746,15 @@ func (s *State) Changed(e *proto.Event, keys []string) proto.Response {
 		if c == nil || c.Session == x.Key {
 			continue
 		}
-		r.Notes = append(r.Notes, fmt.Sprintf("Swarm Bridge 提醒：刚才的命令改动了 %s，而 %s 正在改它。请检查有没有覆盖对方的改动。", c.File.Path, s.label(c.Session)))
-		s.note(c.Session, fmt.Sprintf("Swarm Bridge 提醒：%s 用命令改动了你正在改的 %s，请重新读取后再继续。", s.label(x.Key), c.File.Path))
-		s.log("命令行改动", x.Key, c.File.Path, "")
+		r.Notes = append(r.Notes, fmt.Sprintf(s.t(
+			"Swarm Bridge warning: the shell command just modified %s while %s is editing it. Check whether you overwrote their changes.",
+			"Swarm Bridge 提醒：刚才的命令改动了 %s，而 %s 正在改它。请检查有没有覆盖对方的改动。",
+		), c.File.Path, s.label(c.Session)))
+		s.note(c.Session, fmt.Sprintf(s.t(
+			"Swarm Bridge warning: %s modified %s via a shell command while you are editing it. Re-read the file before continuing.",
+			"Swarm Bridge 提醒：%s 用命令改动了你正在改的 %s，请重新读取后再继续。",
+		), s.label(x.Key), c.File.Path))
+		s.log("shell_edit", x.Key, c.File.Path, "")
 	}
 	if !e.CanNote {
 		s.later(x, &r)
@@ -684,7 +775,11 @@ func (s *State) Held(id string) (held []string, known, git bool) {
 	}
 	for _, k := range t.Keys {
 		if c := s.Claims[k]; c != nil && c.Session != t.Session {
-			held = append(held, fmt.Sprintf("%s（%s）", c.File.Path, s.label(c.Session)))
+			if s.isZH() {
+				held = append(held, fmt.Sprintf("%s（%s）", c.File.Path, s.label(c.Session)))
+			} else {
+				held = append(held, fmt.Sprintf("%s (%s)", c.File.Path, s.label(c.Session)))
+			}
 		}
 	}
 	return held, true, false
@@ -696,15 +791,21 @@ func (s *State) Override(id, reason string) string {
 	t := s.Tickets[id]
 	switch {
 	case t == nil:
-		return "这个 ticket 不存在或已过期。重新执行被拦下的操作会得到新的。"
+		return s.t(
+			"Ticket not found or expired. Re-run the blocked action to get a new ticket.",
+			"这个 ticket 不存在或已过期。重新执行被拦下的操作会得到新的。",
+		)
 	case len([]rune(reason)) < 4:
-		return "请写一句具体的理由。"
+		return s.t("Please provide a specific reason.", "请写一句具体的理由。")
 	}
 	if r := []rune(reason); len(r) > 200 {
 		reason = string(r[:200])
 	}
 	t.Approved, t.Reason, t.At = true, reason, s.now()
-	return "已记录理由。现在重新执行同一个操作，只放行这一次。"
+	return s.t(
+		"Reason recorded. Retry the exact same action now for a one-time pass.",
+		"已记录理由。现在重新执行同一个操作，只放行这一次。",
+	)
 }
 
 func (s *State) SetGoal(code, goal string) string {
@@ -715,13 +816,89 @@ func (s *State) SetGoal(code, goal string) string {
 	for _, x := range s.Sessions {
 		if x.Code == code {
 			x.Goal = goal
-			return "已更新目标。"
+			return s.t("Goal updated.", "已更新目标。")
 		}
 	}
-	return "没有这个会话代号。"
+	return s.t("Session code not found.", "没有这个会话代号。")
 }
 
-var stateNames = map[string]string{"running": "运行中", "waiting": "等待用户", "idle": "空闲", "ended": "已结束"}
+func (s *State) stateName(st string) string {
+	if s.isZH() {
+		switch st {
+		case "running":
+			return "运行中"
+		case "waiting":
+			return "等待用户"
+		case "idle":
+			return "空闲"
+		case "ended":
+			return "已结束"
+		case "inactive":
+			return "无活动"
+		}
+		return st
+	}
+	switch st {
+	case "running":
+		return "running"
+	case "waiting":
+		return "waiting on user"
+	case "idle":
+		return "idle"
+	case "ended":
+		return "ended"
+	case "inactive":
+		return "inactive"
+	}
+	return st
+}
+
+func (s *State) kindName(k string) string {
+	if s.isZH() {
+		switch k {
+		case "block", "拦下":
+			return "拦下"
+		case "override", "放行":
+			return "放行"
+		case "shell_edit", "命令行改动":
+			return "命令行改动"
+		case "send", "发消息":
+			return "发消息"
+		case "wake_failed", "唤醒失败":
+			return "唤醒失败"
+		case "limit", "达到上限":
+			return "达到上限"
+		case "read", "读对话":
+			return "读对话"
+		case "spawn", "开新会话":
+			return "开新会话"
+		case "spawn_failed", "开新会话失败":
+			return "开新会话失败"
+		}
+		return k
+	}
+	switch k {
+	case "block", "拦下":
+		return "blocked"
+	case "override", "放行":
+		return "override"
+	case "shell_edit", "命令行改动":
+		return "shell edit"
+	case "send", "发消息":
+		return "message"
+	case "wake_failed", "唤醒失败":
+		return "wake failed"
+	case "limit", "达到上限":
+		return "rate limit"
+	case "read", "读对话":
+		return "read transcript"
+	case "spawn", "开新会话":
+		return "spawn"
+	case "spawn_failed", "开新会话失败":
+		return "spawn failed"
+	}
+	return k
+}
 
 // silent 返回装了但从没调用过中枢的 agent。
 func (s *State) silent() []string {
@@ -766,7 +943,10 @@ func (s *State) Describe(me, dir string, full bool) string {
 	s.Sweep()
 	var b strings.Builder
 	if s.Paused {
-		b.WriteString("保护已暂停（运行 swarm-bridge resume 恢复）。\n")
+		b.WriteString(s.t(
+			"Protection is paused (run swarm-bridge resume to re-enable).\n",
+			"保护已暂停（运行 swarm-bridge resume 恢复）。\n",
+		))
 	}
 	var list []*Session
 	for _, x := range s.Sessions {
@@ -778,30 +958,34 @@ func (s *State) Describe(me, dir string, full bool) string {
 		}
 	}
 	sort.Slice(list, func(i, j int) bool { return list[i].Seen.After(list[j].Seen) })
-	fmt.Fprintf(&b, "会话 %d 个\n", len(list))
+	fmt.Fprintf(&b, s.t("Sessions (%d)\n", "会话 %d 个\n"), len(list))
 	shown := len(list)
 	if !full && shown > 12 {
 		shown = 12
 	}
 	for _, x := range list[:shown] {
-		state := stateNames[x.State]
+		stCode := x.State
 		if x.State == "running" && s.now().Sub(x.Seen) > s.claimTTL() {
-			state = "无活动"
+			stCode = "inactive"
 		}
 		you := ""
 		if x.Code == me {
-			you = "（本会话）"
+			you = s.t(" (this session)", "（本会话）")
 		}
-		fmt.Fprintf(&b, "- %s%s %s · %s · %s · %s\n", x.Code, you, AgentName(x.Agent), EnvName(x.Env), state, s.ago(x.Seen))
+		fmt.Fprintf(&b, "- %s%s %s · %s · %s · %s\n", x.Code, you, AgentName(x.Agent), EnvName(x.Env), s.stateName(stCode), s.ago(x.Seen))
 		if x.Cwd != "" {
 			branch := ""
 			if x.Branch != "" {
-				branch = "（分支 " + x.Branch + "）"
+				if s.isZH() {
+					branch = "（分支 " + x.Branch + "）"
+				} else {
+					branch = " (branch " + x.Branch + ")"
+				}
 			}
-			fmt.Fprintf(&b, "  目录 %s%s\n", x.Cwd, branch)
+			fmt.Fprintf(&b, s.t("  dir %s%s\n", "  目录 %s%s\n"), x.Cwd, branch)
 		}
 		if g := x.goal(); g != "" {
-			fmt.Fprintf(&b, "  目标 %s\n", g)
+			fmt.Fprintf(&b, s.t("  goal %s\n", "  目标 %s\n"), g)
 		}
 		var files []string
 		for _, c := range s.Claims {
@@ -811,16 +995,19 @@ func (s *State) Describe(me, dir string, full bool) string {
 		}
 		sort.Strings(files)
 		if len(files) > 0 {
-			fmt.Fprintf(&b, "  正在改 %s\n", strings.Join(files, ", "))
+			fmt.Fprintf(&b, s.t("  editing %s\n", "  正在改 %s\n"), strings.Join(files, ", "))
 		}
 	}
 	for _, k := range s.silent() {
 		a, env, _ := strings.Cut(k, "|")
-		hint := "重启应用后新开一个会话。"
+		hint := s.t("Restart the app and start a new session.", "重启应用后新开一个会话。")
 		if a == "codex" {
-			hint = "先在 codex 里用 /hooks 信任，再重启应用。"
+			hint = s.t("Trust hooks in codex via /hooks first, then restart the app.", "先在 codex 里用 /hooks 信任，再重启应用。")
 		}
-		fmt.Fprintf(&b, "注意：%s · %s 装好后 hook 还没运行过，它的改动现在没有保护。%s\n", AgentName(a), EnvName(env), hint)
+		fmt.Fprintf(&b, s.t(
+			"Notice: %s · %s hooks have not fired since install; its edits are not protected yet. %s\n",
+			"注意：%s · %s 装好后 hook 还没运行过，它的改动现在没有保护。%s\n",
+		), AgentName(a), EnvName(env), hint)
 	}
 	if x := s.byCode(me); x != nil {
 		b.WriteString(s.mine(x))
@@ -829,33 +1016,52 @@ func (s *State) Describe(me, dir string, full bool) string {
 		return b.String()
 	}
 	if ms := s.sorted(); len(ms) > 0 {
-		b.WriteString("\n消息（不含正文，详情见 swarm-bridge panel）\n")
+		b.WriteString(s.t("\nMessages (bodies hidden; see swarm-bridge panel)\n", "\n消息（不含正文，详情见 swarm-bridge panel）\n"))
 		for _, m := range ms[max(0, len(ms)-10):] {
-			fmt.Fprintf(&b, "- %s %s %s → %s：%s\n", m.At.Format("01-02 15:04"), m.ID, m.FromName, m.ToName, statusNames[m.Status])
+			if s.isZH() {
+				fmt.Fprintf(&b, "- %s %s %s → %s：%s\n", m.At.Format("01-02 15:04"), m.ID, m.FromName, m.ToName, s.statusName(m.Status))
+			} else {
+				fmt.Fprintf(&b, "- %s %s %s -> %s: %s\n", m.At.Format("01-02 15:04"), m.ID, m.FromName, m.ToName, s.statusName(m.Status))
+			}
+		}
+	}
+	if sp := s.sortedSpawns(); len(sp) > 0 {
+		b.WriteString(s.t("\nSpawned sessions (prompts hidden; see swarm-bridge panel)\n", "\n新开会话记录（不含提示正文，详情见 swarm-bridge panel）\n"))
+		for _, j := range sp[max(0, len(sp)-10):] {
+			if s.isZH() {
+				fmt.Fprintf(&b, "- %s %s %s → %s（%s）：%s\n", j.At.Format("01-02 15:04"), j.ID, j.FromName, AgentName(j.Agent), j.Dir, s.spawnStatusName(j.Status))
+			} else {
+				fmt.Fprintf(&b, "- %s %s %s -> %s (%s): %s\n", j.At.Format("01-02 15:04"), j.ID, j.FromName, AgentName(j.Agent), j.Dir, s.spawnStatusName(j.Status))
+			}
 		}
 	}
 	if len(s.Shared) > 0 {
-		fmt.Fprintf(&b, "\n允许读对话内容的目录：%s\n", strings.Join(s.Shared, ", "))
+		fmt.Fprintf(&b, s.t("\nTranscript-shared directories: %s\n", "\n允许读对话内容的目录：%s\n"), strings.Join(s.Shared, ", "))
+	}
+	if len(s.SpawnAllowed) > 0 {
+		fmt.Fprintf(&b, s.t("\nSpawn-allowed directories: %s\n", "\n允许新开会话的目录：%s\n"), strings.Join(s.SpawnAllowed, ", "))
 	}
 	if len(s.History) > 0 {
-		b.WriteString("\n最近记录\n")
+		b.WriteString(s.t("\nRecent history\n", "\n最近记录\n"))
 		from := len(s.History) - 15
 		if from < 0 {
 			from = 0
 		}
 		for _, h := range s.History[from:] {
 			who := h.Who
-			if x := s.Sessions[h.Who]; x != nil {
+			if who == "user" || who == "用户" {
+				who = s.t("user", "用户")
+			} else if x := s.Sessions[h.Who]; x != nil {
 				who = AgentName(x.Agent) + " " + x.Code
 			}
 			why := ""
 			if h.Why != "" {
-				why = "  理由：" + h.Why
+				why = s.t("  reason: ", "  理由：") + h.Why
 			}
-			fmt.Fprintf(&b, "- %s %s %s %s%s\n", h.At.Format("01-02 15:04"), h.Kind, who, h.What, why)
+			fmt.Fprintf(&b, "- %s %s %s %s%s\n", h.At.Format("01-02 15:04"), s.kindName(h.Kind), who, h.What, why)
 		}
 	}
-	b.WriteString("\nhook 最近一次运行\n")
+	b.WriteString(s.t("\nLast hook activity\n", "\nhook 最近一次运行\n"))
 	var keys []string
 	for k := range s.Agents {
 		keys = append(keys, k)
@@ -863,13 +1069,20 @@ func (s *State) Describe(me, dir string, full bool) string {
 	sort.Strings(keys)
 	for _, k := range keys {
 		a, env, _ := strings.Cut(k, "|")
-		fmt.Fprintf(&b, "- %s · %s：%s\n", AgentName(a), EnvName(env), s.ago(s.Agents[k]))
+		if s.isZH() {
+			fmt.Fprintf(&b, "- %s · %s：%s\n", AgentName(a), EnvName(env), s.ago(s.Agents[k]))
+		} else {
+			fmt.Fprintf(&b, "- %s · %s: %s\n", AgentName(a), EnvName(env), s.ago(s.Agents[k]))
+		}
 	}
 	if len(keys) == 0 {
-		b.WriteString("- 还没有任何 agent 调用过。运行 swarm-bridge doctor 检查。\n")
+		b.WriteString(s.t(
+			"- No agent has reported in yet. Run swarm-bridge doctor to check.\n",
+			"- 还没有任何 agent 调用过。运行 swarm-bridge doctor 检查。\n",
+		))
 	}
 	if len(s.Excluded) > 0 {
-		fmt.Fprintf(&b, "\n不参与的目录：%s\n", strings.Join(s.Excluded, ", "))
+		fmt.Fprintf(&b, s.t("\nExcluded directories: %s\n", "\n不参与的目录：%s\n"), strings.Join(s.Excluded, ", "))
 	}
 	return b.String()
 }

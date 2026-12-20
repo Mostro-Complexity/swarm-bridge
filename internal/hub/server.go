@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/Mostro-Complexity/swarm-bridge/internal/config"
+	"github.com/Mostro-Complexity/swarm-bridge/internal/i18n"
 	"github.com/Mostro-Complexity/swarm-bridge/internal/panel"
 	"github.com/Mostro-Complexity/swarm-bridge/internal/proto"
 	"github.com/Mostro-Complexity/swarm-bridge/internal/transcript"
@@ -72,6 +73,7 @@ func (h *server) handle(q proto.Request) proto.Response {
 	defer h.mu.Unlock()
 	h.last = time.Now()
 	st := h.st
+	st.SetLang(q.Lang)
 	var r proto.Response
 	needsEvent := q.Op == "event" || q.Op == "candidates" || q.Op == "gate" || q.Op == "baseline" || q.Op == "changed"
 	if needsEvent && q.Event == nil {
@@ -98,8 +100,12 @@ func (h *server) handle(q proto.Request) proto.Response {
 		return proto.Response{Text: st.Describe(q.Me, q.Path, q.Reason == "full")}
 	case "pause", "resume":
 		st.Paused = q.Op == "pause"
-		st.log(q.Op, "用户", "", "")
-		r.Text = map[bool]string{true: "已暂停所有拦截。", false: "已恢复拦截。"}[st.Paused]
+		st.log(q.Op, "user", "", "")
+		if st.Paused {
+			r.Text = st.t("All guards, messaging, and spawning paused.", "已暂停所有拦截和消息。")
+		} else {
+			r.Text = st.t("Guards and messaging resumed.", "已恢复拦截。")
+		}
 	case "exclude", "include":
 		var kept []string
 		for _, d := range st.Excluded {
@@ -116,12 +122,15 @@ func (h *server) handle(q proto.Request) proto.Response {
 			}
 		}
 		st.Excluded = kept
-		r.Text = "不参与的目录：" + strings.Join(kept, ", ")
+		r.Text = st.t("Excluded directories: ", "不参与的目录：") + strings.Join(kept, ", ")
 	case "ttl":
 		if q.Secs > 0 {
 			st.ClaimMinutes = min(q.Secs/60, 24*60)
 		}
-		r.Text = fmt.Sprintf("占用在 %d 分钟没有新修改后释放。", int(st.claimTTL().Minutes()))
+		r.Text = fmt.Sprintf(st.t(
+			"File claims expire after %d minutes of inactivity.",
+			"占用在 %d 分钟没有新修改后释放。",
+		), int(st.claimTTL().Minutes()))
 	case "send":
 		r.Text = st.Send(q.Me, q.To, q.Text, q.WantReply)
 	case "reply":
@@ -141,22 +150,60 @@ func (h *server) handle(q proto.Request) proto.Response {
 			kept = append(kept, q.Path)
 		}
 		st.Shared = kept
-		st.log(q.Op, "用户", q.Path, "")
-		r.Text = "允许别的 agent 读对话内容的目录：" + strings.Join(kept, ", ")
+		st.log(q.Op, "user", q.Path, "")
+		r.Text = st.t("Transcript-shared directories: ", "允许别的 agent 读对话内容的目录：") + strings.Join(kept, ", ")
+	case "allow_spawn", "disallow_spawn":
+		var kept []string
+		for _, d := range st.SpawnAllowed {
+			if d != q.Path {
+				kept = append(kept, d)
+			}
+		}
+		if q.Op == "allow_spawn" && q.Path != "" {
+			kept = append(kept, q.Path)
+		}
+		st.SpawnAllowed = kept
+		st.log(q.Op, "user", q.Path, "")
+		r.Text = st.t("Spawn-allowed directories: ", "允许新开会话的目录：") + strings.Join(kept, ", ")
+	case "spawn_prepare":
+		job, problem := st.PrepareSpawn(q.Me, q.Agent, q.Dir, q.Path, q.To, q.Title, q.Text, q.ByUser)
+		if job == nil {
+			r.Text = problem
+		} else {
+			r.SpawnID = job.ID
+			r.SpawnMode = job.Mode
+			r.SpawnPrompt = job.Prompt
+			r.SpawnDir = job.Dir
+			r.SpawnTitle = job.Title
+			if job.Mode == "sidecar" {
+				r.Text = fmt.Sprintf(st.t(
+					"Queued %s to start a new %s session via sidecar.",
+					"已排队 %s，正在通过后台进程新开 %s 会话。",
+				), job.ID, AgentName(job.Agent))
+			}
+		}
+	case "spawn_result":
+		st.RecordSpawnResult(q.SpawnID, q.SpawnOK, q.Reason)
 	case "wake":
 		if q.Secs != 0 {
 			st.WakeHours = max(-1, min(q.Secs/3600, 24))
 		}
 		if d := st.wakeWindow(); d > 0 {
-			r.Text = fmt.Sprintf("空闲不超过 %d 小时的会话会被消息唤醒。", int(d.Hours()))
+			r.Text = fmt.Sprintf(st.t(
+				"Sessions idle for up to %d hours will be woken by messages.",
+				"空闲不超过 %d 小时的会话会被消息唤醒。",
+			), int(d.Hours()))
 		} else {
-			r.Text = "不唤醒空闲会话，消息只在对方下一次活动时送到。"
+			r.Text = st.t(
+				"Idle session waking is off; messages will be delivered on the peer's next activity.",
+				"不唤醒空闲会话，消息只在对方下一次活动时送到。",
+			)
 		}
 	case "expect", "unexpect":
 		st.Expect(q.Keys, q.Op == "expect")
 	case "stop_hub":
 		defer func() { go func() { time.Sleep(100 * time.Millisecond); h.stop() }() }()
-		r.Text = "中枢已停止。"
+		r.Text = st.t("Hub stopped.", "中枢已停止。")
 	default:
 		return proto.Response{Err: "unknown op " + q.Op}
 	}
@@ -194,12 +241,16 @@ func (h *server) poll(secs int, try func(last bool) bool) {
 // waitReply 等一条消息的回复。
 func (h *server) waitReply(q proto.Request) (r proto.Response) {
 	h.poll(q.Secs, func(last bool) bool {
+		h.st.SetLang(q.Lang)
 		text, done := h.st.Answer(q.Ticket)
 		switch {
 		case done:
 			r.Text = text
 		case last:
-			r.Text = text + "。还没有回复：可以再次调用 swarm_wait，或先做别的，回复会自动送到。"
+			r.Text = text + h.st.t(
+				". No reply yet: call swarm_wait again, or do other work — the reply will arrive automatically.",
+				"。还没有回复：可以再次调用 swarm_wait，或先做别的，回复会自动送到。",
+			)
 		}
 		return done || last
 	})
@@ -209,6 +260,7 @@ func (h *server) waitReply(q proto.Request) (r proto.Response) {
 // listen 是空闲会话的监听进程在等消息。
 func (h *server) listen(q proto.Request) (r proto.Response) {
 	h.poll(q.Secs, func(last bool) bool {
+		h.st.SetLang(q.Lang)
 		texts, ids, stop := h.st.Listen(q.Me, q.Listener)
 		r.Stop, r.Ids, r.Text = stop, ids, strings.Join(texts, "\n\n")
 		return stop != "" || r.Text != "" || last
@@ -216,12 +268,23 @@ func (h *server) listen(q proto.Request) (r proto.Response) {
 	return r
 }
 
-// deliver 和 listen 类似，但一个进程管整个环境。它常年在等，所以只有真有会话可唤醒时
+// deliver 和 listen 类似，但一个进程管整个环境。它常年在等，所以只有真有会话可唤醒或待新开会话时
 // 才算中枢有事做，否则不妨碍空闲退出。
 func (h *server) deliver(q proto.Request) (r proto.Response) {
 	end := time.Now().Add(time.Duration(min(max(q.Secs, 0), 100)) * time.Second)
 	for {
 		h.mu.Lock()
+		h.st.SetLang(q.Lang)
+		if j := h.st.NextSpawn(q.Me, q.To); j != nil {
+			h.last = time.Now()
+			r.SpawnID = j.ID
+			r.SpawnPrompt = j.Prompt
+			r.SpawnDir = j.Dir
+			r.SpawnTitle = j.Title
+			h.save()
+			h.mu.Unlock()
+			return r
+		}
 		session, texts, ids, quiet := h.st.Deliver(q.Me, q.To, q.Listener)
 		if !quiet {
 			h.last = time.Now()
@@ -242,15 +305,17 @@ func (h *server) deliver(q proto.Request) (r proto.Response) {
 func (h *server) read(q proto.Request) proto.Response {
 	h.mu.Lock()
 	h.last = time.Now()
+	h.st.SetLang(q.Lang)
+	lang := h.st.lang
 	agent, env, path, problem := h.st.ReadTarget(q.Me, q.To)
 	h.save()
 	h.mu.Unlock()
 	if problem != "" {
 		return proto.Response{Text: problem}
 	}
-	text, err := transcript.Read(agent, transcript.HostPath(path, env, runtime.GOOS))
+	text, err := transcript.ReadLang(agent, transcript.HostPath(path, env, runtime.GOOS), lang)
 	if err != nil {
-		return proto.Response{Text: "读不了对方的会话记录：" + err.Error()}
+		return proto.Response{Text: i18n.TL(lang, "Unable to read peer transcript: ", "读不了对方的会话记录：") + err.Error()}
 	}
 	return proto.Response{Text: text}
 }
@@ -276,17 +341,32 @@ func (h *server) wait(q proto.Request) proto.Response {
 	}()
 	for {
 		h.mu.Lock()
+		h.st.SetLang(q.Lang)
+		lang := h.st.lang
 		held, known, git := h.st.Held(q.Ticket)
 		h.mu.Unlock()
 		switch {
 		case !known:
-			return proto.Response{Text: "这个 ticket 不存在或已过期。重新执行被拦下的操作即可。"}
+			return proto.Response{Text: i18n.TL(lang,
+				"Ticket not found or expired. Re-run the blocked action if needed.",
+				"这个 ticket 不存在或已过期。重新执行被拦下的操作即可。",
+			)}
 		case git:
-			return proto.Response{Text: "git 操作不支持等待：请让对方先提交，或用 swarm_override 说明理由。"}
+			return proto.Response{Text: i18n.TL(lang,
+				"Git operations cannot be waited on: ask the peer to commit first, or use swarm_override with a reason.",
+				"git 操作不支持等待：请让对方先提交，或用 swarm_override 说明理由。",
+			)}
 		case len(held) == 0:
-			return proto.Response{Text: "文件已经释放，重新读取后再修改。"}
+			return proto.Response{Text: i18n.TL(lang,
+				"File has been released; re-read it before editing.",
+				"文件已经释放，重新读取后再修改。",
+			)}
 		case time.Now().After(end):
-			return proto.Response{Text: "仍被占用：" + strings.Join(held, "；") + "。可以再次调用 swarm_wait，或先做别的。"}
+			sep := i18n.TL(lang, "; ", "；")
+			return proto.Response{Text: fmt.Sprintf(i18n.TL(lang,
+				"Still held: %s. Call swarm_wait again or work on something else.",
+				"仍被占用：%s。可以再次调用 swarm_wait，或先做别的。",
+			), strings.Join(held, sep))}
 		}
 		time.Sleep(500 * time.Millisecond)
 	}
@@ -327,10 +407,11 @@ func (h *server) servePanel(mux *http.ServeMux) {
 		case "snapshot":
 			h.mu.Lock()
 			h.last = time.Now()
+			h.st.SetLang(q.Lang)
 			r.Text = h.st.Snapshot()
 			h.mu.Unlock()
 		case "pause", "resume":
-			r = h.handle(proto.Request{Op: q.Op})
+			r = h.handle(proto.Request{Op: q.Op, Lang: q.Lang})
 		default:
 			http.Error(w, "forbidden", http.StatusForbidden)
 			return

@@ -16,6 +16,7 @@ import (
 
 	"github.com/Mostro-Complexity/swarm-bridge/internal/config"
 	"github.com/Mostro-Complexity/swarm-bridge/internal/hub"
+	"github.com/Mostro-Complexity/swarm-bridge/internal/i18n"
 	"github.com/Mostro-Complexity/swarm-bridge/internal/proto"
 )
 
@@ -23,6 +24,9 @@ var errNoHub = errors.New("hub not reachable")
 
 // Call 在 ctx 期限内向中枢发一个请求。WSL 里通过 Windows 版程序的管道转发。
 func Call(ctx context.Context, cfg config.Client, q proto.Request) (proto.Response, error) {
+	if q.Lang == "" {
+		q.Lang = i18n.Resolve(cfg.Lang)
+	}
 	if cfg.Relay != "" {
 		return relay(ctx, cfg.Relay, q)
 	}
@@ -72,7 +76,7 @@ func Direct(ctx context.Context, q proto.Request) (proto.Response, error) {
 		return r, err
 	}
 	if q.Op == "stop_hub" {
-		return proto.Response{Text: "中枢没有在运行。"}, nil
+		return proto.Response{Text: i18n.TL(q.Lang, "Hub is not running.", "中枢没有在运行。")}, nil
 	}
 	if q.NoSpawn {
 		return r, err

@@ -64,7 +64,7 @@ for d in (HOME + "/.claude", WORK):
 ENV = {"PATH": "/usr/local/bin:/usr/bin:/bin", "HOME": HOME, "CLAUDE_CONFIG_DIR": HOME + "/.claude", "SWARM_BRIDGE_HOME": STATE,
        "ANTHROPIC_BASE_URL": "http://127.0.0.1:%d" % server.server_port, "ANTHROPIC_API_KEY": "sk-ant-dummy-for-local-mock",
        "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1", "DISABLE_AUTOUPDATER": "1", "DISABLE_TELEMETRY": "1", "DISABLE_ERROR_REPORTING": "1",
-       "WSL_DISTRO_NAME": "Test", "NO_PROXY": "127.0.0.1,localhost"}
+       "WSL_DISTRO_NAME": "Test", "NO_PROXY": "127.0.0.1,localhost", "SWARM_BRIDGE_LANG": "zh"}
 # 桌面端就是用流式输入输出跑 Claude Code 的，并把入口标成 claude-desktop
 DESKTOP = {**ENV, "CLAUDE_CODE_ENTRYPOINT": "claude-desktop"}
 failures = []

@@ -1,0 +1,65 @@
+name: Bug Report
+description: Report a bug, conflict-guard miss, wake failure, or installer problem
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug in **Swarm Bridge**!
+        Please remove any personal paths, usernames, private project names, or tokens before pasting logs.
+
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Operating System / Environment
+      options:
+        - Windows + WSL 2
+        - Windows (native only)
+        - Linux (native x86-64)
+        - Other
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: agents
+    attributes:
+      label: Agents Involved
+      options:
+        - label: Claude Code (Desktop / CLI)
+        - label: Codex (Desktop / CLI)
+        - label: Antigravity (Desktop / IDE)
+
+  - type: input
+    id: version
+    attributes:
+      label: Swarm Bridge Version
+      description: Output of `swarm-bridge version`
+      placeholder: "e.g. 0.3.0"
+    validations:
+      required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: What Happened?
+      description: Clear description of the bug and what you expected to happen instead.
+    validations:
+      required: true
+
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to Reproduce
+      placeholder: |
+        1. Start Claude Code and Codex in the same repository
+        2. ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: doctor
+    attributes:
+      label: Sanitized `swarm-bridge doctor` / `status` Output
+      description: Optional but very helpful. Redact personal usernames, repo names, or paths first.
+      render: text

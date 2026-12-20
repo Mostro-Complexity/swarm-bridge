@@ -1,0 +1,26 @@
+name: Feature Request
+description: Suggest a new capability, agent integration, or workflow improvement
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or Workflow Need
+      description: What multi-agent pain point are you trying to solve?
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Behavior
+      description: How would you like Swarm Bridge to handle this (CLI, MCP tool, hook, or panel)?
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives or Constraints
+      description: Any security, privacy, or cross-OS considerations?
