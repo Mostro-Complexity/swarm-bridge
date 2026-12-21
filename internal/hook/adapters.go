@@ -82,18 +82,9 @@ func str(m map[string]any, keys ...string) string {
 	return ""
 }
 
-// Title 取用户输入的第一行作为会话的目标。
+// Title 从用户输入里提取一句可读的会话目标，跳过 JSON、系统标签和状态前缀。
 func Title(s string) string {
-	for _, l := range strings.Split(s, "\n") {
-		l = strings.Join(strings.Fields(l), " ")
-		if l != "" && !strings.HasPrefix(l, "<") {
-			if r := []rune(l); len(r) > 60 {
-				return string(r[:60]) + "…"
-			}
-			return l
-		}
-	}
-	return ""
+	return proto.CleanTitle(s)
 }
 
 // Parse 解析一次 hook 调用；看不懂就返回 nil，调用方应放行。
