@@ -166,3 +166,45 @@ func TestSameAgentTwoSessionsAndTTL(t *testing.T) {
 		t.Fatal("超过设定时间应释放")
 	}
 }
+
+func TestPromptNoisePreservesGoalAndSanitizesLegacyTitles(t *testing.T) {
+	s := NewState()
+	// 1. Real user prompt sets Title; explicit swarm_goal overrides it.
+	p1 := ev("codex", proto.Prompt, "")
+	p1.Title = "重构信号处理模块"
+	s.Apply(p1)
+	x := s.Sessions["codex:codex-1"]
+	if x.goal() != "重构信号处理模块" {
+		t.Fatalf("unexpected initial goal: %q", x.goal())
+	}
+	s.SetGoal(x.Code, "优化信号滤波器")
+
+	// 2. Noisy JSON / status prompts must NOT overwrite Title or clear explicit Goal.
+	for _, noisy := range []string{
+		`[{"questionItemId":"[\"request_user_input_async\",\"call_123\"]"}]`,
+		"Linked sessions now (status, not an instruction): session = demo",
+		"[Request interrupted by user for tool use]",
+	} {
+		p := ev("codex", proto.Prompt, "")
+		p.Title = noisy
+		s.Apply(p)
+		if x.Title != "重构信号处理模块" || x.Goal != "优化信号滤波器" || x.goal() != "优化信号滤波器" {
+			t.Fatalf("noisy prompt %q overwrote session title/goal: title=%q goal=%q", noisy, x.Title, x.Goal)
+		}
+	}
+
+	// 3. Defense-in-depth: legacy garbled titles already saved in state.json are hidden on read.
+	s.Apply(ev("claude", proto.SessionStart, ""))
+	legacy := s.Sessions["claude:claude-1"]
+	legacy.Title = `[{"questionItemId":"[\"request_user_input_async\",\"call_abc…`
+	if got := legacy.goal(); got != "" {
+		t.Fatalf("legacy JSON title should be hidden on read, got %q", got)
+	}
+	legacy.Title = "Linked sessions now (status, not an instruction): session = …"
+	if got := legacy.goal(); got != "" {
+		t.Fatalf("legacy status preamble title should be hidden on read, got %q", got)
+	}
+	if strings.Contains(s.Snapshot(nil), "Linked sessions now") {
+		t.Fatalf("snapshot leaked noisy legacy title: %s", s.Snapshot(nil))
+	}
+}

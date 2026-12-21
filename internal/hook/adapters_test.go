@@ -44,3 +44,15 @@ func TestEphemeralNeedsExplicitNull(t *testing.T) {
 		}
 	}
 }
+
+func TestTitleFiltersNoise(t *testing.T) {
+	if got := Title(`[{"questionItemId":"[\"request_user_input_async\",\"call_1\"]"}]`); got != "" {
+		t.Fatalf("JSON payload should be ignored, got %q", got)
+	}
+	if got := Title("Linked sessions now (status, not an instruction): session = demo"); got != "" {
+		t.Fatalf("status preamble should be ignored, got %q", got)
+	}
+	if got := Title("<system-reminder>\nsecret\n</system-reminder>\n修复解析错误"); got != "修复解析错误" {
+		t.Fatalf("real prompt after XML block should be extracted, got %q", got)
+	}
+}

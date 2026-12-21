@@ -238,7 +238,7 @@ func (x *Session) goal() string {
 	if x.Goal != "" {
 		return x.Goal
 	}
-	return x.Title
+	return proto.CleanTitle(x.Title)
 }
 
 func (s *State) ago(t time.Time) string {
@@ -408,12 +408,13 @@ func (s *State) Apply(e *proto.Event) proto.Response {
 		// 本程序送进去的消息也会触发这个事件，它不算用户输入。
 		if !e.Injected {
 			x.Muted = false
+			title := proto.CleanTitle(e.Title)
 			// Antigravity 每次调用模型都报同一句用户输入，只有变了才算新的。
-			if e.Agent != "antigravity" || e.Title != x.Title {
+			if e.Agent != "antigravity" || (title != "" && title != x.Title) {
 				x.Hops = 0
 			}
-			if e.Title != "" && e.Title != x.Title {
-				x.Title, x.Goal = e.Title, ""
+			if title != "" && title != x.Title {
+				x.Title, x.Goal = title, ""
 			}
 		}
 	case proto.Waiting:
