@@ -8,6 +8,8 @@ Swarm Bridge uses a 3-part version scheme (`X.Y.Z`):
 
 ## [Unreleased]
 
+## [0.3.3] - 2026-12-21
+
 ### Fixed
 - **Clean session goals**: filter raw JSON tool-input payloads (such as Codex `request_user_input_async` callbacks), multi-line XML system wrapper blocks, and injected status preambles (such as `Linked sessions now (status, not an instruction): ...`) when extracting session titles, preserving any existing goal and sanitizing older saved titles on read.
 
