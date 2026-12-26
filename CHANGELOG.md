@@ -8,6 +8,8 @@ Swarm Bridge uses a 3-part version scheme (`X.Y.Z`):
 
 ## [Unreleased]
 
+## [0.3.4] - 2026-12-26
+
 ### Added
 - **Approve in the chat, not in a terminal**: when an agent calls `swarm_spawn` or `swarm_read` for a directory you have not allowed, Claude Code and Codex now show a confirmation in the conversation: who asks, the directory (Windows or which WSL distro), and the task. Pick "just this once" or "always for this directory", and the same tool call carries on. "Always" is the same list as `allow-spawn` / `share`, so the panel shows it and `disallow-spawn` / `unshare` removes it. A whole drive or home directory can only be allowed once. After a no, that session does not ask about the same directory again until you write something or 15 minutes pass. Where no confirmation can be shown (Antigravity, Codex with approvals set to `never`, `claude -p`, `codex exec`), the agent gives you the command as before. Claude Desktop shows it only in a turn you started yourself; if it closes the question unseen, the log says "confirmation not shown" instead of blaming you, and the agent asks you to write something so it can ask again.
 - **Agents cannot approve themselves**: an agent that runs `swarm-bridge allow-spawn`, `share` or `spawn` in its own shell is stopped by the hook and pointed to the tool that asks you.
