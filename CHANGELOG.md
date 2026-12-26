@@ -22,6 +22,7 @@ Swarm Bridge uses a 3-part version scheme (`X.Y.Z`):
 - **Windows paths given inside WSL**: `swarm_spawn`, `swarm-bridge spawn`, `allow-spawn`, `share`, `exclude` and friends now recognise `C:\proj` / `C:/proj` when run in WSL. They used to be treated as a relative path and glued to the current directory (`/home/you/repo/C:\proj`), so a spawn was refused with the wrong path and the commands in the refusal pointed at the wrong directory.
 - **"Started" when it was not**: a new session that quits right after starting (for example not signed in, or Codex in a directory that is not a Git repository) is now reported as failed, with the reason. If the `claude` or `codex` command is not installed, the agent says so without asking you to confirm first.
 - A Claude session was shown as waiting for approval after it had only signed in, or after you had already answered a question from an MCP server.
+- **Folders that do not exist yet**: a path whose top-level folder was still missing (`C:\new-project`) was recorded in a broken form (`C:./new-project`). Allowing it with `allow-spawn` or `share` stopped counting once the folder had been created, and the first edit in it was not matched with later ones.
 - The commands in a spawn refusal now use a form that resolves to the same directory in any terminal: `C:/proj` for a Windows directory, `//wsl.localhost/<distro>/...` for a WSL directory seen from Windows.
 
 ## [0.3.3] - 2026-12-21

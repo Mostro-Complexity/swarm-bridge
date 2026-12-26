@@ -1,6 +1,11 @@
 package paths
 
-import "testing"
+import (
+	"path/filepath"
+	"runtime"
+	"strings"
+	"testing"
+)
 
 func TestKeyAcrossEnvs(t *testing.T) {
 	win := Ctx{Env: "windows"}
@@ -89,5 +94,18 @@ func TestLocate(t *testing.T) {
 	c := wsl.Locate("/mnt/c/Projects/Demo2024-3", "/").Key
 	if a != b || a != c {
 		t.Errorf("同一目录的 key 不一致：%q %q %q", a, b, c)
+	}
+}
+
+// 还没建好的路径，解析结果也要和建好以后一样：放行和占用都记在它名下。
+func TestResolveMissingPath(t *testing.T) {
+	root := "/"
+	if runtime.GOOS == "windows" {
+		root = filepath.VolumeName(t.TempDir()) + "/"
+	}
+	for _, p := range []string{root, root + "swarm-no-such-dir", root + "swarm-no-such-dir/sub/new.go"} {
+		if got := Resolve(p); !strings.EqualFold(got, p) {
+			t.Errorf("Resolve(%q) = %q", p, got)
+		}
 	}
 }

@@ -222,8 +222,16 @@ func Resolve(abs string) string {
 	}
 	head, tail := abs, ""
 	for {
-		if r, err := filepath.EvalSymlinks(head); err == nil {
-			return clean(filepath.ToSlash(r) + tail)
+		at := head
+		if len(at) == 2 && drive.MatchString(at) {
+			at += "/" // 光写 C: 在 Windows 上指这个盘的当前目录，不是根目录
+		}
+		if r, err := filepath.EvalSymlinks(at); err == nil {
+			r = filepath.ToSlash(r)
+			if tail != "" {
+				r = strings.TrimRight(r, "/") + tail // 根目录自己带着斜杠
+			}
+			return clean(r)
 		}
 		parent := path.Dir(head)
 		if parent == head || parent == "." {
