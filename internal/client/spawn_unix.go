@@ -21,7 +21,8 @@ func Detach(exe string, args ...string) error {
 }
 
 // DetachIn launches a detached background process in dir with optional stdinFile, logFile, and extraEnv.
-func DetachIn(exe, dir, stdinFile, logFile string, extraEnv []string, args ...string) (int, error) {
+// exited delivers the result once the process ends, for callers that are still around to see it.
+func DetachIn(exe, dir, stdinFile, logFile string, extraEnv []string, args ...string) (pid int, exited <-chan error, err error) {
 	cmd := exec.Command(exe, args...)
 	if dir != "" {
 		cmd.Dir = dir
@@ -33,7 +34,7 @@ func DetachIn(exe, dir, stdinFile, logFile string, extraEnv []string, args ...st
 	if stdinFile != "" {
 		sf, err := os.Open(stdinFile)
 		if err != nil {
-			return 0, err
+			return 0, nil, err
 		}
 		defer sf.Close()
 		cmd.Stdin = sf
@@ -48,9 +49,7 @@ func DetachIn(exe, dir, stdinFile, logFile string, extraEnv []string, args ...st
 		}
 	}
 	if err := cmd.Start(); err != nil {
-		return 0, err
+		return 0, nil, err
 	}
-	pid := cmd.Process.Pid
-	_ = cmd.Process.Release()
-	return pid, nil
+	return cmd.Process.Pid, reap(cmd), nil
 }

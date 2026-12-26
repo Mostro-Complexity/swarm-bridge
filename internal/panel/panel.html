@@ -533,9 +533,9 @@ const UI = {
     appearance: "Appearance", language: "Language", languageDesc: "Interface language of this panel.",
     theme: "Theme", themeDesc: "Follow the system or pick light or dark.", tSystem: "System", tLight: "Light", tDark: "Dark",
     permissions: "Permissions", shared: "Transcript sharing", spawnAllowed: "Session spawning",
-    sharedDesc: "Folders where agents may read each other's recent conversation. Manage with swarm-bridge share / unshare.",
-    spawnDesc: "Folders where agents may launch new agent sessions. Manage with swarm-bridge allow-spawn / disallow-spawn.",
-    offByDefault: "Off everywhere (default)", about: "About",
+    sharedDesc: "Folders where agents may always read each other's recent conversation. Elsewhere you are asked in the chat first, if the app supports it. Manage with swarm-bridge share / unshare.",
+    spawnDesc: "Folders where agents may always launch new agent sessions. Elsewhere you are asked in the chat first, if the app supports it. Manage with swarm-bridge allow-spawn / disallow-spawn.",
+    offByDefault: "None (default)", about: "About",
     aboutDesc: "Local coordination hub for Claude Code, Codex and Antigravity. Runs only on 127.0.0.1.",
     updates: "Updates", updNow: "Check now", updAuto: "Check automatically", updNotes: "Release notes", updCopy: "Copy command", updCopied: "Copied",
     updTitle: v => "Swarm Bridge " + v + " is available.",
@@ -549,7 +549,7 @@ const UI = {
     state: {running: "Running", waiting: "Waiting on you", idle: "Idle", ended: "Ended", inactive: "Inactive"},
     status: {queued: "Queued", handed: "Waking peer", delivered: "Delivered", replied: "Replied", expired: "Expired"},
     spawnStatus: {queued: "Queued", launched: "Launched", failed: "Failed"},
-    kind: {block: "Blocked", "拦下": "Blocked", override: "Override", "放行": "Override", shell_edit: "Shell edit", "命令行改动": "Shell edit", send: "Message", "发消息": "Message", wake_failed: "Wake failed", "唤醒失败": "Wake failed", limit: "Rate limit", "达到上限": "Rate limit", read: "Read transcript", "读对话": "Read transcript", spawn: "Spawn", "开新会话": "Spawn", spawn_failed: "Spawn failed", "开新会话失败": "Spawn failed", pause: "Paused", resume: "Resumed", share: "Sharing on", unshare: "Sharing off", allow_spawn: "Spawning allowed", disallow_spawn: "Spawning disallowed"},
+    kind: {block: "Blocked", "拦下": "Blocked", override: "Override", "放行": "Override", shell_edit: "Shell edit", "命令行改动": "Shell edit", send: "Message", "发消息": "Message", wake_failed: "Wake failed", "唤醒失败": "Wake failed", limit: "Rate limit", "达到上限": "Rate limit", read: "Read transcript", "读对话": "Read transcript", spawn: "Spawn", "开新会话": "Spawn", spawn_failed: "Spawn failed", "开新会话失败": "Spawn failed", pause: "Paused", resume: "Resumed", share: "Sharing on", unshare: "Sharing off", allow_spawn: "Spawning allowed", disallow_spawn: "Spawning disallowed", approve: "Allowed once", decline: "Not approved", unseen: "Confirmation not shown"},
     ago: s => s < 60 ? "just now" : s < 3600 ? Math.floor(s/60) + "m ago" : s < 172800 ? Math.floor(s/3600) + "h ago" : Math.floor(s/86400) + "d ago"
   },
   zh: {
@@ -580,9 +580,9 @@ const UI = {
     appearance: "外观", language: "语言", languageDesc: "面板的界面语言。",
     theme: "主题", themeDesc: "跟随系统，或固定为浅色 / 深色。", tSystem: "跟随系统", tLight: "浅色", tDark: "深色",
     permissions: "权限", shared: "读取对话", spawnAllowed: "新开会话",
-    sharedDesc: "允许 AI 互相读取近期对话的目录。用 swarm-bridge share / unshare 管理。",
-    spawnDesc: "允许 AI 新开其他 AI 会话的目录。用 swarm-bridge allow-spawn / disallow-spawn 管理。",
-    offByDefault: "全部关闭（默认）", about: "关于",
+    sharedDesc: "这些目录里的近期对话，AI 可以随时互相读取；其他目录要先在对话里经你确认（应用支持时）。用 swarm-bridge share / unshare 管理。",
+    spawnDesc: "AI 可以随时在这些目录新开其他 AI 会话；其他目录要先在对话里经你确认（应用支持时）。用 swarm-bridge allow-spawn / disallow-spawn 管理。",
+    offByDefault: "还没有（默认）", about: "关于",
     aboutDesc: "Claude Code、Codex、Antigravity 的本地协同中枢，只运行在 127.0.0.1。",
     updates: "版本更新", updNow: "立即检查", updAuto: "自动检查", updNotes: "更新内容", updCopy: "复制命令", updCopied: "已复制",
     updTitle: v => "Swarm Bridge " + v + " 已发布。",
@@ -596,7 +596,7 @@ const UI = {
     state: {running: "运行中", waiting: "等待你操作", idle: "空闲", ended: "已结束", inactive: "无活动"},
     status: {queued: "已排队", handed: "正在唤醒", delivered: "已送达", replied: "已回复", expired: "已过期"},
     spawnStatus: {queued: "等待启动", launched: "已启动", failed: "启动失败"},
-    kind: {block: "拦下", "拦下": "拦下", override: "放行", "放行": "放行", shell_edit: "命令行改动", "命令行改动": "命令行改动", send: "发消息", "发消息": "发消息", wake_failed: "唤醒失败", "唤醒失败": "唤醒失败", limit: "达到上限", "达到上限": "达到上限", read: "读对话", "读对话": "读对话", spawn: "开新会话", "开新会话": "开新会话", spawn_failed: "开新会话失败", "开新会话失败": "开新会话失败", pause: "暂停", resume: "恢复", share: "允许读对话", unshare: "取消读对话", allow_spawn: "允许新开会话", disallow_spawn: "禁止新开会话"},
+    kind: {block: "拦下", "拦下": "拦下", override: "放行", "放行": "放行", shell_edit: "命令行改动", "命令行改动": "命令行改动", send: "发消息", "发消息": "发消息", wake_failed: "唤醒失败", "唤醒失败": "唤醒失败", limit: "达到上限", "达到上限": "达到上限", read: "读对话", "读对话": "读对话", spawn: "开新会话", "开新会话": "开新会话", spawn_failed: "开新会话失败", "开新会话失败": "开新会话失败", pause: "暂停", resume: "恢复", share: "允许读对话", unshare: "取消读对话", allow_spawn: "允许新开会话", disallow_spawn: "禁止新开会话", approve: "同意一次", decline: "未获同意", unseen: "确认框没显示"},
     ago: s => s < 60 ? "刚刚" : s < 3600 ? Math.floor(s/60) + " 分钟前" : s < 172800 ? Math.floor(s/3600) + " 小时前" : Math.floor(s/86400) + " 天前"
   }
 };
@@ -728,8 +728,8 @@ function spawnCard(j) {
 function historyItem(e) {
   const L = UI[lang], code = e.KindCode || KIND_CODE[e.Kind] || e.Kind;
   const kind = L.kind[code] || L.kind[e.Kind] || e.Kind;
-  const cls = {block: "block", send: "send", override: "override", spawn: "spawn", resume: "ok", allow_spawn: "spawn", share: "send"}[code] || "";
-  const ic = {block: "i-shield-x", send: "i-send", override: "i-key", spawn: "i-rocket", spawn_failed: "i-rocket", pause: "i-pause", resume: "i-shield", shell_edit: "i-warn", wake_failed: "i-warn", limit: "i-warn", read: "i-eye", share: "i-eye", unshare: "i-eye", allow_spawn: "i-rocket", disallow_spawn: "i-rocket"}[code] || "i-info";
+  const cls = {block: "block", send: "send", override: "override", spawn: "spawn", resume: "ok", allow_spawn: "spawn", share: "send", approve: "ok"}[code] || "";
+  const ic = {block: "i-shield-x", send: "i-send", override: "i-key", spawn: "i-rocket", spawn_failed: "i-rocket", pause: "i-pause", resume: "i-shield", shell_edit: "i-warn", wake_failed: "i-warn", limit: "i-warn", read: "i-eye", share: "i-eye", unshare: "i-eye", allow_spawn: "i-rocket", disallow_spawn: "i-rocket", approve: "i-key", decline: "i-shield-x", unseen: "i-warn"}[code] || "i-info";
   const it = h("div", "tl-item");
   const b = h("div", "tl-ic " + cls); b.append(icon(ic));
   const g = h("div", "grow"); g.style.minWidth = "0"; g.style.flex = "1";

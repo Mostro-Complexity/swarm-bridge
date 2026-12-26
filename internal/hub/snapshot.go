@@ -64,7 +64,7 @@ type SnapshotEntry struct {
 }
 
 func (s *State) ref(key string) SnapshotRef {
-	x := s.Sessions[key]
+	x := s.session(key)
 	if x == nil {
 		return SnapshotRef{}
 	}
@@ -153,7 +153,7 @@ func (s *State) Snapshot(notice *update.Notice) string {
 		who := h.Who
 		if who == "user" || who == "用户" {
 			who = s.t("user", "用户")
-		} else if x := s.Sessions[h.Who]; x != nil {
+		} else if x := s.session(h.Who); x != nil {
 			who = s.short(x)
 		}
 		var against []SnapshotRef

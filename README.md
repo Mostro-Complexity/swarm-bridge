@@ -67,7 +67,7 @@ curl -fsSL https://raw.githubusercontent.com/Mostro-Complexity/swarm-bridge/main
 - **Stops file overwrites** — When Claude is editing a file, Codex is politely paused with a clear note on who is editing it, then resumes automatically as soon as it's free (or can proceed if urgent with a logged reason).
 - **Protects unsaved Git work** — Blocks risky repo-wide Git commands (`git stash`, `git add -A`, `git reset --hard`, branch switches) whenever another AI has uncommitted edits, while letting each AI commit its own files normally.
 - **Lets your AIs talk & wake each other up** — Instead of you playing messenger between windows, AIs send quick async messages to each other; idle sessions wake up automatically to answer.
-- **Lets one AI bring in another (opt-in)** — In folders you explicitly allow, one AI can spin up a fresh Claude, Codex, or Antigravity session to help with a subtask. Off by default.
+- **Lets one AI bring in another — with your OK** — One AI can start a fresh Claude, Codex, or Antigravity session to help with a subtask. It asks you first, right in the chat: allow it once, or always for that folder.
 - **Teaches your AIs how to use it** — Installs a small `swarm-bridge` skill for Claude Code, Codex, and Antigravity, so they know what to do when an edit is blocked or when you say "hand this to Codex" (instead of working around Swarm Bridge).
 - **One sleek dashboard & one-click pause** — Run `swarm-bridge panel` to open a Fluent-inspired local dashboard with Light/Dark themes, sidebar navigation, live activity timeline, **EN / 中文** toggle, and a big **Protection On/Off** switch whenever you want to step in. When a newer release is out, the panel says so and shows the command to upgrade.
 - **100% local & safe** — Runs quietly on your own computer (`127.0.0.1`), requires no cloud account, backs up your configs before installing, and never blocks your AIs if it isn't running.
@@ -107,6 +107,7 @@ swarm-bridge update
 > **What is verified today vs. what is still experimental:**
 > - **Verified automatically on both Linux and native Windows CI**: file & Git conflict protection, cross-agent messaging, opt-in transcript reading, opt-in new session launching (tested with mock CLIs), English/Chinese UI, browser dashboard (verified in Chromium), installer/uninstaller, and SHA-256-verified self-updates.
 > - **Idle session wake**: Verified on real **Claude Desktop** and **Codex Desktop** in WSL sessions. **Antigravity** idle wake & session spawning use its opt-in background sidecar and are currently **verified with mock commands only** (live Antigravity host check pending).
+> - **Confirming in the chat**: Verified with the real Claude Code (2.1.353) and Codex (0.179.0) programs, both in their terminal UI and over the interface their desktop apps use, and by a person in **Claude Desktop** (a WSL session starting Codex in a Windows project). How it looks in Codex Desktop has not been checked yet.
 > - **Real desktop GUI apps** on native Windows and Linux desktops have not yet been verified end-to-end (native Windows CLI/Hub/Hook/MCP/update tests pass on `windows-latest` CI).
 
 ---
@@ -135,9 +136,9 @@ swarm-bridge update
 | --- | --- |
 | `status` | Active sessions, file locks, recent blocks/overrides, message & spawn summaries (without bodies), hook health |
 | `panel` | Open the token-protected local web panel (`127.0.0.1`) with live `EN / 中文` switch |
-| `share <dir>` / `unshare <dir>` | Opt-in per-directory permission for peers to read recent conversation turns (off by default) |
-| `allow-spawn <dir>` / `disallow-spawn <dir>` | Opt-in per-directory permission for peers to spawn new agent sessions (off by default) |
-| `spawn <agent> <dir> <prompt>` | Directly launch a new `claude`, `codex`, or `antigravity` session in `<dir>` |
+| `share <dir>` / `unshare <dir>` | Always let peers read recent conversation turns in `<dir>`, or stop doing so. Without it you are asked in the chat each time |
+| `allow-spawn <dir>` / `disallow-spawn <dir>` | Always let peers start new agent sessions in `<dir>`, or stop doing so. Without it you are asked in the chat each time |
+| `spawn <agent> <dir> <prompt>` | Directly launch a new `claude`, `codex`, or `antigravity` session in `<dir>` (on the Windows or WSL side, whichever owns the path) |
 | `wake <1-24\|off>` | Max idle hours for waking sessions, or disable waking (`default: 4h`) |
 | `lang [en\|zh\|auto]` | Set display language (or temporarily override with `SWARM_BRIDGE_LANG=en\|zh`) |
 | `pause` / `resume` | Globally pause or resume all guards, messaging, and spawning |
@@ -158,16 +159,22 @@ swarm-bridge update
 | `swarm_status` | List other active sessions (dir, branch, goal, edited files); pass `me` to pick up pending messages |
 | `swarm_send` | Send an async message (`me`, `to`, `text`, optional `want_reply`) |
 | `swarm_reply` | Reply to a received message (`me`, `id`, `text`) |
-| `swarm_read` | Read recent turns of a peer session (requires `share <dir>`) |
-| `swarm_spawn` | Start a new `claude`, `codex`, or `antigravity` session (requires `allow-spawn <dir>`) |
+| `swarm_read` | Read recent turns of a peer session (you confirm in the chat, unless `share <dir>` covers it) |
+| `swarm_spawn` | Start a new `claude`, `codex`, or `antigravity` session (you confirm in the chat, unless `allow-spawn <dir>` covers it). It starts in the environment that owns `dir`: a Windows path such as `C:\proj` starts it on Windows even from WSL, and `\\wsl.localhost\<distro>\…` starts it in that distro from Windows |
 | `swarm_wait` | Wait for a blocked file to release (`ticket`) or wait for a reply (`msg-...`) |
 | `swarm_override` | Request a one-time pass for a blocked edit/Git command with a logged `reason` sent to the holder |
 | `swarm_goal` | Share a one-line summary of the session's current objective |
 
 **Safety guardrails**:
 - Busy agents receive messages after their next tool call without interruption; idle agents wake via Claude `asyncRewake`, Codex `codex queue` (note: appears visually as a user-side message in Codex UI), or Antigravity's opt-in sidecar.
-- Max **6 consecutive agent-to-agent hops** without user input; **15 msgs/h** per session (**30/h** total); 2h undelivered expiry; 24h body deletion.
-- Spawning enforces max **3 hops**, **4/h** per session (**8/h** total), and stdin delivery (no prompt content in process lists).
+- Max **6 consecutive agent-to-agent hops** without user input, counting messages and new sessions; **15 msgs/h** per session (**30/h** total); 2h undelivered expiry; 24h body deletion.
+- Starting a session or reading a peer's conversation needs your OK. The app shows who asks, the directory (Windows or which WSL distro) and the task, and you pick **just this once** or **always for this directory**. A whole drive or home directory can only be allowed once. After a no, that session does not ask about the same directory again until you write something or 15 minutes pass.
+- The app may first ask its own question, whether the agent may use the `swarm_spawn` tool at all. Choose "always allow" there and only the directory question remains.
+- Where the app cannot show that question (Antigravity, Codex with approvals set to `never`, unattended runs), nothing is started or read, and the agent gives you the `allow-spawn` / `share` command instead. An agent that runs those commands itself is stopped by the hook.
+- Claude Desktop shows the question only in a turn you started by writing in that chat. When an agent was woken by another agent or a schedule, the app closes the question unseen and the agent tells you so: write anything there, such as "try again", and it comes up.
+- A new Claude or Codex session runs in the background, without a window, using that agent's command-line version (`claude`, `codex`), which must be installed and signed in on that side. Nobody can approve anything there, so it can only do what its own settings allow without asking: Claude edits files only if your permission rules allow it, Codex only in a project you have trusted. Codex also needs the directory to be a Git repository. A session that quits right after starting is reported as failed, with the reason.
+- A new session sends its result to the session that asked for it, even when the hop limit has been reached. For that, Swarm Bridge's own status and message tools work there without approval; starting further sessions (`swarm_spawn`) and forcing a way past a block (`swarm_override`) do not.
+- Sessions that start sessions may go **3 levels** deep. Spawning is also limited to **4/h** per session (**8/h** total), and tasks are passed over stdin (no prompt content in process lists).
 - All peer messages & spawned tasks are wrapped in explicit `<<<...>>>` markers stating they are peer context — **not** user authorization.
 
 </details>
@@ -184,7 +191,7 @@ swarm-bridge update
 | Antigravity | `~/.gemini/config/skills/swarm-bridge/SKILL.md` |
 
 - It tells the agent how to use the 8 `swarm_*` tools: check peers and set a goal at the start, wait instead of working around a blocked edit or Git command, write self-contained messages, and treat peer messages as context rather than user approval.
-- When you ask an agent to hand work to (or start) another agent, it calls `swarm_spawn`. If spawning is not allowed for that folder, it stops and shows you the two commands to choose from (`swarm-bridge allow-spawn <dir>`, or `swarm-bridge spawn <agent> <dir> "<task>"`) instead of launching the other agent's CLI itself.
+- When you ask an agent to hand work to (or start) another agent, it calls `swarm_spawn`, and the app asks you to confirm if that folder is not allowed yet. If you say no, or the app cannot ask, it stops and shows you the two commands to choose from (`swarm-bridge allow-spawn <dir>`, or `swarm-bridge spawn <agent> <dir> "<task>"`) instead of launching the other agent's CLI itself.
 - The file carries a `<!-- managed by swarm-bridge install -->` line. Reinstalling updates it; `uninstall` removes it. A `swarm-bridge/SKILL.md` without that line is yours and is never touched. Other skills are never touched. `doctor` reports a missing or outdated skill.
 
 </details>
@@ -193,7 +200,7 @@ swarm-bridge update
 <summary><strong>Privacy, data flow & known limitations</strong></summary>
 
 - **No cloud backend, no telemetry.** Swarm Bridge goes online in two cases only: you run `swarm-bridge update` (or `doctor --check-update`), or the web panel is open, in which case it asks GitHub for the latest release at most once a day so it can offer an upgrade. That request carries just your version number, nothing is downloaded or installed, and you can turn it off in the panel under **Settings → Updates** (or with `SWARM_BRIDGE_NO_UPDATE_CHECK=1`).
-- Because agents coordinate locally, session goals (first line of latest prompt), edited file paths, cross-agent messages, opt-in spawn prompts, and opt-in shared transcripts enter the receiving agent's context — and therefore go to **that agent's model provider**. Exclude sensitive projects via `swarm-bridge exclude <dir>`.
+- Because agents coordinate locally, session goals (first line of latest prompt), edited file paths, cross-agent messages, and the spawn prompts and transcripts you approved enter the receiving agent's context — and therefore go to **that agent's model provider**. Exclude sensitive projects via `swarm-bridge exclude <dir>`.
 - **Known limitations**:
   - Direct shell file edits (`sed -i`, code generators) cannot be blocked beforehand (notified after the fact, not tracked by Git guard).
   - Git commands hidden inside scripts or aliases are not intercepted.

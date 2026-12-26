@@ -238,11 +238,11 @@ func TestReadPermission(t *testing.T) {
 	e := ev("codex", proto.Stop, "")
 	e.Transcript = "/h/.codex/sessions/x.jsonl"
 	s.Apply(e)
-	if _, _, _, p := s.ReadTarget(a, b); !strings.Contains(p, "share") {
+	if _, _, _, _, p := s.ReadTarget(a, b); !strings.Contains(p, "share") {
 		t.Fatal("默认不允许：", p)
 	}
 	s.Shared = []string{"c:/p"}
-	if agent, _, path, p := s.ReadTarget(a, b); p != "" || agent != "codex" || path == "" {
+	if agent, _, path, _, p := s.ReadTarget(a, b); p != "" || agent != "codex" || path == "" {
 		t.Fatal("允许后应能读", p)
 	}
 	if strings.Contains(s.Describe("", "", true), "x.jsonl") {

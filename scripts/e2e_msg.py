@@ -81,16 +81,28 @@ def sent():
 
 
 class MCP:
-    def __init__(self):
+    """给了 answer 就声明能弹确认框，并用它回答每一个确认框。回答前停一下：瞬间就回的不算人点的。"""
+
+    def __init__(self, answer=None):
         self.p = subprocess.Popen([BIN, "mcp"], env=ENV, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
-        self.n = 0
-        self.rpc("initialize", {"protocolVersion": "2025-06-18"})
+        self.n, self.answer, self.asked = 0, answer, []
+        self.rpc("initialize", {"protocolVersion": "2025-11-25", "capabilities": {"elicitation": {"form": {}}} if answer else {}})
+
+    def send(self, m):
+        self.p.stdin.write(json.dumps({"jsonrpc": "2.0", **m}) + "\n")
+        self.p.stdin.flush()
 
     def rpc(self, method, params):
         self.n += 1
-        self.p.stdin.write(json.dumps({"jsonrpc": "2.0", "id": self.n, "method": method, "params": params}) + "\n")
-        self.p.stdin.flush()
-        return json.loads(self.p.stdout.readline())["result"]
+        self.send({"id": self.n, "method": method, "params": params})
+        while True:
+            m = json.loads(self.p.stdout.readline())
+            if m.get("method") == "elicitation/create":
+                self.asked.append(m["params"])
+                time.sleep(1.2)
+                self.send({"id": m["id"], "result": self.answer})
+            elif m.get("id") == self.n:
+                return m["result"]
 
     def tool(self, name, **args):
         return self.rpc("tools/call", {"name": name, "arguments": args})["content"][0]["text"]
@@ -226,6 +238,25 @@ try:
     check("share 之后能读", "我正在重构解析器" in out, out)
     subprocess.run([BIN, "unshare", REPO], env=ENV, check=True, capture_output=True)
     check("unshare 之后又不能读", "解析器" not in m.tool("swarm_read", me=cl, session=cx))
+
+    # 对话里直接确认
+    ui = MCP(answer={"action": "accept", "content": {"decision": "once"}})
+    out = ui.tool("swarm_read", me=cl, session=cx)
+    check("确认框写明谁要读谁，同意后当次就读到", len(ui.asked) == 1 and all(x in ui.asked[0]["message"] for x in (cl, cx, REPO)) and "我正在重构解析器" in out, (ui.asked, out))
+    ui.answer = {"action": "cancel"}
+    out = ui.tool("swarm_read", me=cl, session=cx)
+    check("只同意一次，下次还要问；没同意就不能读", len(ui.asked) == 2 and "解析器" not in out and "没有同意" in out, (len(ui.asked), out))
+    out = ui.tool("swarm_read", me=cl, session=cx)
+    check("没同意之后不再弹", len(ui.asked) == 2 and "没有同意" in out, (len(ui.asked), out))
+    hook("claude", "UserPromptSubmit", "cl-1", prompt="你去看看它的对话")
+    ui.answer = {"action": "accept", "content": {"decision": "always"}}
+    ui.tool("swarm_read", me=cl, session=cx)
+    out = ui.tool("swarm_read", me=cl, session=cx)
+    check("用户发话后可以再问；选了以后都允许就不再问", len(ui.asked) == 3 and "我正在重构解析器" in out, (len(ui.asked), out))
+    out = subprocess.run([BIN, "unshare", REPO], env=ENV, check=True, capture_output=True, text=True).stdout
+    check("确认框里的长期允许也能用 unshare 撤销", REPO not in out and "解析器" not in m.tool("swarm_read", me=cl, session=cx), out)
+    ui.p.stdin.close()
+    check("客户端断开后 MCP 进程退出", ui.p.wait(timeout=5) == 0)
 
     # 面板
     url = re.search(r"http://\S+", subprocess.run([BIN, "panel"], env=ENV, capture_output=True, text=True).stdout).group(0)

@@ -41,9 +41,9 @@ User commands:
   doctor                    Self-check (--check-update to also query GitHub Releases)
   update                    Download, verify SHA-256, and upgrade (--check / --dry-run / --prerelease)
   panel                     Open the local web panel (127.0.0.1)
-  share <dir>               Allow peers to read transcripts for sessions in <dir> (off by default)
+  share <dir>               Always let peers read transcripts of sessions in <dir> (otherwise you are asked each time)
   unshare <dir>             Revoke transcript reading for <dir>
-  allow-spawn <dir>         Allow peers to spawn new agent sessions in <dir> (off by default)
+  allow-spawn <dir>         Always let peers start agent sessions in <dir> (otherwise you are asked each time)
   disallow-spawn <dir>      Revoke peer session spawning for <dir>
   spawn <agent> <dir> <msg> Launch a new claude/codex/antigravity session in <dir>
   wake [1-24|off]           Idle window in hours for waking sessions (default 4)
@@ -51,7 +51,7 @@ User commands:
   stop                      Stop the background Hub process
   version                   Print binary version
 
-Internal commands: hub, hook <agent>, listen <agent>, sidecar antigravity, mcp, rpc
+Internal commands: hub, hook <agent>, listen <agent>, sidecar antigravity, mcp, rpc, spawn-launch
 `, `swarm-bridge %s：让 Claude Code、Codex、Antigravity 互相知道对方在改什么
 
 用户命令：
@@ -65,9 +65,9 @@ Internal commands: hub, hook <agent>, listen <agent>, sidecar antigravity, mcp, 
   doctor                    自检（加 --check-update 可顺带检查新版本）
   update                    联网校验 SHA-256 并升级（支持 --check / --dry-run / --prerelease）
   panel                     打开本地面板：谁在做什么、发过什么消息，可暂停与切换中英文
-  share <目录>              允许别的 agent 读这个项目里会话的对话内容（默认不允许）
+  share <目录>              别的 agent 可以随时读该目录里会话的对话内容（默认每次先问你）
   unshare <目录>            取消允许
-  allow-spawn <目录>        允许别的 agent 在该目录新开其他 agent 会话（默认不允许）
+  allow-spawn <目录>        别的 agent 可以随时在该目录新开会话（默认每次先问你）
   disallow-spawn <目录>     取消允许新开会话
   spawn <agent> <目录> <任务> 手动在指定目录新开 claude/codex/antigravity 会话
   wake [小时|off]           空闲多久以内的会话会被消息唤醒（默认 4 小时）
@@ -75,7 +75,7 @@ Internal commands: hub, hook <agent>, listen <agent>, sidecar antigravity, mcp, 
   stop                      停止后台中枢
   version                   查看当前版本号
 
-内部命令：hub、hook <agent>、listen <agent>、sidecar antigravity、mcp、rpc
+内部命令：hub、hook <agent>、listen <agent>、sidecar antigravity、mcp、rpc、spawn-launch
 `)
 }
 
@@ -119,13 +119,8 @@ func openPanel() {
 
 func dirKey(p string) string {
 	cfg := config.Load()
-	abs, err := filepath.Abs(p)
-	if err != nil {
-		abs = p
-	}
-	c := paths.Ctx{Env: cfg.Env, DriveMount: cfg.DriveMount}
-	s := filepath.ToSlash(abs)
-	return c.Key(paths.Resolve(c.Abs(s, s)))
+	cwd, _ := os.Getwd()
+	return paths.Ctx{Env: cfg.Env, DriveMount: cfg.DriveMount}.LocateResolved(p, cwd).Key
 }
 
 func handleLang(args []string) {
@@ -172,41 +167,26 @@ func handleSpawn(args []string) {
 		))
 		os.Exit(2)
 	}
-	agent := strings.ToLower(strings.TrimSpace(args[0]))
-	absDir, err := filepath.Abs(args[1])
-	if err != nil {
-		absDir = args[1]
-	}
-	prompt := strings.Join(args[2:], " ")
-	cfg := config.Load()
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-	r, err := client.Call(ctx, cfg, proto.Request{
-		Op: "spawn_prepare", Agent: agent, Dir: absDir, Path: dirKey(absDir), To: cfg.Env, Text: prompt, ByUser: true,
+	res, err := spawn.Run(config.Load(), spawn.Request{
+		Agent: args[0], Dir: args[1], Prompt: strings.Join(args[2:], " "), ByUser: true,
 	})
 	if err != nil {
 		fmt.Fprintln(os.Stderr, i18n.T("Hub not reachable: ", "中枢没有响应："), err)
 		os.Exit(1)
 	}
-	if r.SpawnID == "" {
-		fmt.Fprintln(os.Stderr, r.Text)
+	switch {
+	case res.ID == "":
+		fmt.Fprintln(os.Stderr, res.Text)
 		os.Exit(1)
-	}
-	if r.SpawnMode == "sidecar" {
-		fmt.Println(r.Text)
+	case res.Queued:
+		fmt.Println(res.Text)
 		return
-	}
-	logPath, pid, err := spawn.Launch(agent, r.SpawnDir, r.SpawnID, r.SpawnPrompt)
-	rCtx, rCancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer rCancel()
-	if err != nil {
-		_, _ = client.Call(rCtx, cfg, proto.Request{Op: "spawn_result", SpawnID: r.SpawnID, SpawnOK: false, Reason: err.Error()})
-		fmt.Fprintf(os.Stderr, i18n.T("Failed to launch %s (%s): %v\n", "启动 %s（%s）失败：%v\n"), hub.AgentName(agent), r.SpawnID, err)
+	case res.Err != nil:
+		fmt.Fprintf(os.Stderr, i18n.T("Failed to launch %s (%s): %v\n", "启动 %s（%s）失败：%v\n"), hub.AgentName(res.Agent), res.ID, res.Err)
 		os.Exit(1)
 	}
-	_, _ = client.Call(rCtx, cfg, proto.Request{Op: "spawn_result", SpawnID: r.SpawnID, SpawnOK: true})
 	fmt.Printf(i18n.T("Started %s (%s, pid %d) in %s\nLog: %s\n", "已启动 %s（%s，pid %d），目录：%s\n日志：%s\n"),
-		hub.AgentName(agent), r.SpawnID, pid, r.SpawnDir, logPath)
+		hub.AgentName(res.Agent), res.ID, res.Pid, res.Where(), res.Log)
 }
 
 func main() {
@@ -249,6 +229,13 @@ func main() {
 			}
 		}
 		_ = json.NewEncoder(os.Stdout).Encode(r)
+	case "spawn-launch":
+		// 内部命令：另一个环境里的 swarm-bridge 请这一侧启动一个中枢已批准的会话。
+		if len(args) != 2 {
+			fmt.Fprintln(os.Stderr, "usage: swarm-bridge spawn-launch <agent> <spawn-id>")
+			os.Exit(2)
+		}
+		spawn.ServeLaunch(config.Load(), strings.ToLower(args[0]), args[1], os.Stdout)
 	case "hub":
 		if err := hub.Serve(); err != nil {
 			fmt.Fprintln(os.Stderr, err)

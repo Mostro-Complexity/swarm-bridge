@@ -125,11 +125,33 @@ func base(w string) string {
 
 // Find 返回命令里所有有风险的 git 操作；join 负责把相对目录接到当前目录上。
 func Find(command, cwd string, join func(dir, p string) string) []Op {
-	return find(command, cwd, join, 0)
+	var ops []Op
+	walk(command, cwd, join, 0, func(w []string, dir string) {
+		if base(w[0]) != "git" {
+			return
+		}
+		if op, ok := classify(w[1:], dir, join); ok {
+			op.Desc = "git " + strings.Join(w[1:], " ")
+			ops = append(ops, op)
+		}
+	})
+	return ops
 }
 
-func find(command, cwd string, join func(dir, p string) string, depth int) []Op {
-	var ops []Op
+// Runs 返回命令里每次直接运行 program 时给它的参数；只是提到它的名字不算。
+func Runs(command, program string) [][]string {
+	var runs [][]string
+	walk(command, "", func(_, p string) string { return p }, 0, func(w []string, _ string) {
+		if base(w[0]) == program {
+			runs = append(runs, w[1:])
+		}
+	})
+	return runs
+}
+
+// walk 对命令里的每条简单命令调用 visit：去掉 env、sudo 之类的前缀，拆开 bash -c 之类的外壳，
+// 并跟着 cd 记住每条命令在哪个目录执行。
+func walk(command, cwd string, join func(dir, p string) string, depth int, visit func(w []string, dir string)) {
 	dir := cwd
 	for _, w := range Split(command) {
 		for len(w) > 0 {
@@ -157,19 +179,15 @@ func find(command, cwd string, join func(dir, p string) string, depth int) []Op 
 				for i := 1; i+1 < len(w); i++ {
 					f := strings.ToLower(w[i])
 					if f == "/c" || f == "-command" || (strings.HasPrefix(f, "-") && !strings.HasPrefix(f, "--") && strings.HasSuffix(f, "c")) {
-						ops = append(ops, find(strings.Join(w[i+1:], " "), dir, join, depth+1)...)
+						walk(strings.Join(w[i+1:], " "), dir, join, depth+1, visit)
 						break
 					}
 				}
 			}
-		case "git":
-			if op, ok := classify(w[1:], dir, join); ok {
-				op.Desc = "git " + strings.Join(w[1:], " ")
-				ops = append(ops, op)
-			}
+		default:
+			visit(w, dir)
 		}
 	}
-	return ops
 }
 
 // hasFlag 同时匹配长参数和合并在一起的短参数（如 -am）。

@@ -26,7 +26,8 @@ type Session struct {
 	Cwd, CwdKey, Tree, Branch string
 	Title, Goal, State        string
 	Transcript                string // 会话记录文件，按它自己环境里的写法
-	Hops                      int    // 用户上次说话之后，消息已经转了几手
+	Hops                      int    // 用户上次说话之后，agent 之间已经转了几手（消息和新开会话都算）
+	Depth                     int    // 由 agent 新开的会话是第几层；用户开的，或用户在里面说过话，就是 0
 	Muted                     bool   // 用户刚打断过，不要唤醒
 	Told                      bool   // 已经告诉过它自己的代号
 	Ephemeral                 bool   // 一次性会话，没占用文件就不列出
@@ -81,9 +82,10 @@ type State struct {
 	Listeners    map[string]*Listener
 	Sidecars     map[string]time.Time // "agent|env" -> last sidecar heartbeat
 	Spawns       map[string]*SpawnJob
-	Shared       []string // 允许别的 agent 读对话内容的目录
-	SpawnAllowed []string // 允许别的 agent 开新会话的目录
-	WakeHours    int      // 空闲多久内唤醒：0 默认，负数关闭
+	Asks         map[string]*Ask // 等用户在对话里点头的请求
+	Shared       []string        // 允许别的 agent 读对话内容的目录
+	SpawnAllowed []string        // 允许别的 agent 开新会话的目录
+	WakeHours    int             // 空闲多久内唤醒：0 默认，负数关闭
 	Paused       bool
 	// NoUpdateCheck 是用户在面板里关掉了自动检查新版本。
 	NoUpdateCheck bool
@@ -134,6 +136,9 @@ func (s *State) init() {
 	}
 	if s.Spawns == nil {
 		s.Spawns = map[string]*SpawnJob{}
+	}
+	if s.Asks == nil {
+		s.Asks = map[string]*Ask{}
 	}
 	if s.now == nil {
 		s.now = time.Now
@@ -219,7 +224,7 @@ func (s *State) label(key string) string {
 
 // who 只含中枢自己掌握的信息，不带对方写的任何文字。
 func (s *State) who(key string) string {
-	x := s.Sessions[key]
+	x := s.session(key)
 	if x == nil {
 		return s.t("another session", "另一个会话")
 	}
@@ -304,6 +309,7 @@ func (s *State) Sweep() {
 	now := s.now()
 	s.sweepMessages()
 	s.sweepSpawns()
+	s.sweepAsks()
 	for k, c := range s.Claims {
 		if now.Sub(c.Last) > s.claimTTL() {
 			s.release(k)
@@ -411,11 +417,15 @@ func (s *State) Apply(e *proto.Event) proto.Response {
 			title := proto.CleanTitle(e.Title)
 			// Antigravity 每次调用模型都报同一句用户输入，只有变了才算新的。
 			if e.Agent != "antigravity" || (title != "" && title != x.Title) {
-				x.Hops = 0
+				x.Hops, x.Depth = 0, 0
+				s.spoke(x.Key)
 			}
 			if title != "" && title != x.Title {
 				x.Title, x.Goal = title, ""
 			}
+		} else if j := s.Spawns[e.Spawn]; j != nil && j.Session == "" && j.Agent == x.Agent && j.From != x.Key {
+			// 新会话接着发起方的次数和层数算，否则一个开一个可以没完没了。
+			j.Session, x.Hops, x.Depth = x.Key, max(x.Hops, j.Hops), j.Depth
 		}
 	case proto.Waiting:
 		x.State = "waiting"
@@ -489,8 +499,8 @@ func (s *State) Apply(e *proto.Event) proto.Response {
 
 func (s *State) intro(code string) string {
 	return fmt.Sprintf(s.t(
-		"Swarm Bridge is active; this session code is %s. Follow the prompt instructions if a file edit or git command is blocked; use swarm_status to inspect peers, swarm_send to message them (pass me=\"%s\"), swarm_spawn to launch a peer session in an allowed directory, and swarm_goal to share a one-line objective. See the swarm-bridge skill for details; when the user asks to hand off to or start another agent, use swarm_spawn, and if it is not allowed, give the user the returned command instead of launching the agent another way.",
-		"Swarm Bridge 已启用，本会话代号 %s。改文件或执行 git 操作被拦下时按提示处理；swarm_status 查看其他会话，swarm_send 给它们发消息（me 填本代号），swarm_spawn 可在已允许的目录里新开其他 agent 会话，swarm_goal 可写一句当前目标。详见 swarm-bridge skill；用户要把工作交给或新开另一个 agent 时用 swarm_spawn，不允许时把返回的命令交给用户，不要换别的方式启动。",
+		"Swarm Bridge is active; this session code is %s. Follow the prompt instructions if a file edit or git command is blocked; use swarm_status to inspect peers, swarm_send to message them (pass me=\"%s\"), swarm_spawn to launch a peer session, and swarm_goal to share a one-line objective. See the swarm-bridge skill for details; when the user asks to hand off to or start another agent, call swarm_spawn right away: if the directory is not allowed yet, the user is asked to confirm in this chat. If it is not approved, give the user the returned command instead of launching the agent another way.",
+		"Swarm Bridge 已启用，本会话代号 %s。改文件或执行 git 操作被拦下时按提示处理；swarm_status 查看其他会话，swarm_send 给它们发消息（me 填本代号），swarm_spawn 可新开其他 agent 会话，swarm_goal 可写一句当前目标。详见 swarm-bridge skill；用户要把工作交给或新开另一个 agent 时直接调用 swarm_spawn，目录还没放行时会在对话里请用户确认；没有获准就把返回的命令交给用户，不要换别的方式启动。",
 	), s.introArgs(code)...)
 }
 
@@ -900,6 +910,12 @@ func (s *State) kindName(k string) string {
 			return "开新会话"
 		case "spawn_failed", "开新会话失败":
 			return "开新会话失败"
+		case "approve":
+			return "同意一次"
+		case "decline":
+			return "未获同意"
+		case "unseen":
+			return "确认框没显示"
 		}
 		return k
 	}
@@ -922,6 +938,12 @@ func (s *State) kindName(k string) string {
 		return "spawn"
 	case "spawn_failed", "开新会话失败":
 		return "spawn failed"
+	case "approve":
+		return "allowed once"
+	case "decline":
+		return "not approved"
+	case "unseen":
+		return "confirmation not shown"
 	}
 	return k
 }
@@ -1077,7 +1099,7 @@ func (s *State) Describe(me, dir string, full bool) string {
 			who := h.Who
 			if who == "user" || who == "用户" {
 				who = s.t("user", "用户")
-			} else if x := s.Sessions[h.Who]; x != nil {
+			} else if x := s.session(h.Who); x != nil {
 				who = AgentName(x.Agent) + " " + x.Code
 			}
 			why := ""
