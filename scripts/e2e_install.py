@@ -5,6 +5,9 @@ import json, os, shutil, subprocess, sys, tempfile, time, tomllib
 
 BIN, SRC = os.path.abspath(sys.argv[1]), sys.argv[2]
 WINDOWS = "--windows" in sys.argv
+if WINDOWS and not BIN.lower().endswith(".exe"):
+    # Windows 变体只靠 USERPROFILE 指到临时目录来隔离，对 Linux 程序不起作用：它会把东西装进真实的主目录。
+    sys.exit("--windows 需要 Windows 版程序（swarm-bridge-windows-amd64.exe），传 Linux 版会装进真实的主目录")
 FILES = [".claude/settings.json", ".claude.json", ".codex/config.toml", ".codex/hooks.json", ".gemini/config/hooks.json", ".gemini/config/mcp_config.json"]
 if WINDOWS:
     wintmp = subprocess.run(["/mnt/c/Windows/System32/cmd.exe", "/c", "echo %TEMP%"], capture_output=True, cwd="/mnt/c").stdout.decode("utf-8", "replace").strip()

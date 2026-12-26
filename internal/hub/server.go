@@ -142,35 +142,19 @@ func (h *server) handle(q proto.Request) proto.Response {
 	case "panel":
 		return proto.Response{Text: "http://" + h.addr + "/panel#" + h.panel}
 	case "share", "unshare":
-		var kept []string
-		for _, d := range st.Shared {
-			if d != q.Path {
-				kept = append(kept, d)
-			}
-		}
-		if q.Op == "share" && q.Path != "" {
-			kept = append(kept, q.Path)
-		}
-		st.Shared = kept
+		st.Shared = setDir(st.Shared, q.Path, q.Op == "share")
 		st.log(q.Op, "user", q.Path, "")
-		r.Text = st.t("Transcript-shared directories: ", "允许别的 agent 读对话内容的目录：") + strings.Join(kept, ", ")
+		r.Text = st.t("Transcript-shared directories: ", "允许别的 agent 读对话内容的目录：") + strings.Join(st.Shared, ", ")
 	case "allow_spawn", "disallow_spawn":
-		var kept []string
-		for _, d := range st.SpawnAllowed {
-			if d != q.Path {
-				kept = append(kept, d)
-			}
-		}
-		if q.Op == "allow_spawn" && q.Path != "" {
-			kept = append(kept, q.Path)
-		}
-		st.SpawnAllowed = kept
+		st.SpawnAllowed = setDir(st.SpawnAllowed, q.Path, q.Op == "allow_spawn")
 		st.log(q.Op, "user", q.Path, "")
-		r.Text = st.t("Spawn-allowed directories: ", "允许新开会话的目录：") + strings.Join(kept, ", ")
+		r.Text = st.t("Spawn-allowed directories: ", "允许新开会话的目录：") + strings.Join(st.SpawnAllowed, ", ")
+	case "consent":
+		r.Text = st.Consent(q.Ticket, q.Choice)
 	case "spawn_prepare":
-		job, problem := st.PrepareSpawn(q.Me, q.Agent, q.Dir, q.Path, q.To, q.Title, q.Text, q.ByUser)
+		job, ask, problem := st.PrepareSpawn(q.Me, q.Agent, q.Dir, q.Path, q.To, q.Title, q.Text, q.ByUser)
 		if job == nil {
-			r.Text = problem
+			r.Text, r.Ask = problem, ask
 		} else {
 			r.SpawnID = job.ID
 			r.SpawnMode = job.Mode
@@ -183,6 +167,16 @@ func (h *server) handle(q proto.Request) proto.Response {
 					"已排队 %s，正在通过后台进程新开 %s 会话。",
 				), job.ID, AgentName(job.Agent))
 			}
+		}
+	case "spawn_claim":
+		job, problem := st.ClaimSpawn(strings.ToLower(strings.TrimSpace(q.Agent)), q.SpawnID)
+		if job == nil {
+			r.Text = problem
+		} else {
+			r.SpawnID = job.ID
+			r.SpawnMode = job.Mode
+			r.SpawnPrompt = job.Prompt
+			r.SpawnDir = job.Dir
 		}
 	case "spawn_result":
 		st.RecordSpawnResult(q.SpawnID, q.SpawnOK, q.Reason)
@@ -309,11 +303,11 @@ func (h *server) read(q proto.Request) proto.Response {
 	h.last = time.Now()
 	h.st.SetLang(q.Lang)
 	lang := h.st.lang
-	agent, env, path, problem := h.st.ReadTarget(q.Me, q.To)
+	agent, env, path, ask, problem := h.st.ReadTarget(q.Me, q.To)
 	h.save()
 	h.mu.Unlock()
 	if problem != "" {
-		return proto.Response{Text: problem}
+		return proto.Response{Text: problem, Ask: ask}
 	}
 	text, err := transcript.ReadLang(agent, transcript.HostPath(path, env, runtime.GOOS), lang)
 	if err != nil {

@@ -42,10 +42,11 @@ type Event struct {
 	// Transcript 是会话记录文件。
 	Transcript string `json:"transcript,omitempty"`
 	// Ephemeral 表示一次性会话（Codex 桌面端生成“下一句建议”之类的后台请求）。
-	Ephemeral   bool `json:"ephemeral,omitempty"`
-	CanInbox    bool `json:"canInbox,omitempty"`    // 这个回调能否带上收到的消息
-	Injected    bool `json:"injected,omitempty"`    // 这次提示是本程序送进去的消息，不是用户输入
-	Interrupted bool `json:"interrupted,omitempty"` // 用户主动打断了这一轮
+	Ephemeral   bool   `json:"ephemeral,omitempty"`
+	CanInbox    bool   `json:"canInbox,omitempty"`    // 这个回调能否带上收到的消息
+	Injected    bool   `json:"injected,omitempty"`    // 这次提示是本程序送进去的，不是用户输入
+	Spawn       string `json:"spawn,omitempty"`       // 这次提示是新开会话的任务，值是任务编号
+	Interrupted bool   `json:"interrupted,omitempty"` // 用户主动打断了这一轮
 }
 
 type Request struct {
@@ -79,6 +80,24 @@ type Request struct {
 	SpawnID string `json:"spawnId,omitempty"`
 	SpawnOK bool   `json:"spawnOk,omitempty"`
 	ByUser  bool   `json:"byUser,omitempty"` // 直接由用户从 CLI 发起
+
+	Choice string `json:"choice,omitempty"` // consent：Once、Always、Unseen，或空（没有同意）
+}
+
+// 确认框的结果。
+const (
+	Once   = "once"   // 用户选了“只这一次”
+	Always = "always" // 用户选了“以后都允许”
+	Unseen = "unseen" // 应用没把确认框给用户看就关掉了
+)
+
+// Ask 是一次要用户点头的请求。能弹确认框的调用方把它给用户看，再用 consent 把选择交回中枢；
+// 弹不了就照旧把 Text 里的说明交给 agent。
+type Ask struct {
+	ID     string `json:"id"`               // 只给弹框的进程用，不要出现在给 agent 的文字里
+	Text   string `json:"text"`             // 确认框正文
+	Once   string `json:"once"`             // “只这一次”选项的文字
+	Always string `json:"always,omitempty"` // “以后都允许”选项的文字；空表示不提供这个选项
 }
 
 type Response struct {
@@ -99,6 +118,8 @@ type Response struct {
 	SpawnPrompt string `json:"spawnPrompt,omitempty"` // framed prompt ready for execution
 	SpawnDir    string `json:"spawnDir,omitempty"`
 	SpawnTitle  string `json:"spawnTitle,omitempty"`
+
+	Ask *Ask `json:"ask,omitempty"` // 没有放行，但用户可以当场同意
 }
 
 // Defang 让别处来的文字不能冒充系统提示的标签。

@@ -12,7 +12,7 @@ import (
 const (
 	MsgTTL     = 2 * time.Hour  // 这么久没送到就过期
 	ReplyTTL   = 24 * time.Hour // 消息（含正文）最多保留这么久
-	MaxHops    = 6              // agent 之间没有用户插话时最多连续转发几次
+	MaxHops    = 6              // agent 之间没有用户插话时最多连续转手几次：发消息、新开会话都算
 	hourlyAll  = 30
 	hourlyEach = 15
 	maxText    = 4000
@@ -98,7 +98,32 @@ func (s *State) byCode(code string) *Session {
 			return x
 		}
 	}
+	// 新开的会话也可以用任务编号称呼：发起方一开始只知道这个编号。
+	if j := s.Spawns[code]; j != nil {
+		return s.Sessions[j.Session]
+	}
 	return nil
+}
+
+// session 按 key 找会话。没登记上的新会话没有自己的 key，用任务编号顶替。
+func (s *State) session(key string) *Session {
+	if x := s.Sessions[key]; x != nil {
+		return x
+	}
+	if j := s.Spawns[key]; j != nil {
+		return &Session{Key: j.ID, Code: j.ID, Agent: j.Agent, Env: j.Env, Hops: j.Hops}
+	}
+	return nil
+}
+
+// unlisted 是后台新开、但没登记上的会话：那边的 hook 没被信任时，它拿不到代号。
+// 任务说明里写着任务编号，凭这个编号只能做一件事：向发起方回报结果。
+func (s *State) unlisted(id, to string) *Session {
+	j := s.Spawns[strings.ToLower(strings.TrimSpace(id))]
+	if j == nil || j.FromCode == "" || !strings.EqualFold(strings.TrimSpace(to), j.FromCode) {
+		return nil
+	}
+	return s.session(j.ID)
 }
 
 func (s *State) short(x *Session) string {
@@ -112,6 +137,9 @@ func (s *State) short(x *Session) string {
 func (s *State) Send(me, to, text string, wantReply bool) string {
 	s.Sweep()
 	from := s.byCode(me)
+	if from == nil {
+		from, wantReply = s.unlisted(me, to), false // 没登记上的会话收不到回复
+	}
 	if from == nil {
 		return s.needSelf()
 	}
@@ -179,12 +207,8 @@ func (s *State) post(from *Session, to, text string, wantReply bool, replyTo str
 			"Message too long (limit %d chars). Shorten it or write to a file and share the path.",
 			"消息太长（上限 %d 字）。请缩短，或写进文件后告诉对方路径。",
 		), maxText)
-	case from.Hops+1 > MaxHops:
-		s.log("limit", from.Key, "hops", "")
-		return nil, fmt.Sprintf(s.t(
-			"Reached the limit of %d consecutive agent-to-agent hops without user input. Report to the user so they can decide how to continue.",
-			"agent 之间已经连续转发 %d 次，到上限了。请把情况告诉用户，由用户决定是否继续。",
-		), MaxHops)
+	case from.Hops+1 > MaxHops && !s.worksFor(from, dst):
+		return nil, s.tooManyHops(from)
 	}
 	all, mine := 0, 0
 	for _, m := range s.Messages {
@@ -209,6 +233,25 @@ func (s *State) post(from *Session, to, text string, wantReply bool, replyTo str
 	s.Messages[m.ID] = m
 	s.logx("send", from.Key, m.ID+" → "+s.short(dst), "", m.ID, dst.Key)
 	return m, ""
+}
+
+func (s *State) tooManyHops(x *Session) string {
+	s.log("limit", x.Key, "hops", "")
+	return fmt.Sprintf(s.t(
+		"Reached the limit of %d consecutive agent-to-agent hops (messages and new sessions) without user input. Report to the user so they can decide how to continue.",
+		"agent 之间已经连续转手 %d 次（发消息和新开会话都算），到上限了。请把情况告诉用户，由用户决定是否继续。",
+	), MaxHops)
+}
+
+// worksFor 报告 x 是不是 boss 请来的新会话。它做完总能把结果发回去，不受转手次数限制：
+// boss 超过上限后既不能回它，也不能再开新会话，来回到这里就停了。
+func (s *State) worksFor(x, boss *Session) bool {
+	for _, j := range s.Spawns {
+		if (j.ID == x.Key || j.Session == x.Key) && j.From == boss.Key {
+			return true
+		}
+	}
+	return false
 }
 
 // Reply 回复一条发给自己的消息。
@@ -505,39 +548,29 @@ func (s *State) mine(x *Session) string {
 	return b.String()
 }
 
-// ReadTarget 检查能不能读某个会话的对话记录。
-func (s *State) ReadTarget(me, code string) (agent, env, path, problem string) {
+// ReadTarget 检查能不能读某个会话的对话记录。没有放行时 ask 是要给用户看的确认框。
+func (s *State) ReadTarget(me, code string) (agent, env, path string, ask *proto.Ask, problem string) {
 	s.Sweep()
 	from, t := s.byCode(me), s.byCode(code)
 	switch {
 	case from == nil:
-		return "", "", "", s.needSelf()
+		return "", "", "", nil, s.needSelf()
 	case s.Paused:
-		return "", "", "", s.t("Guards and messaging are paused by the user.", "拦截和消息已被用户暂停。")
+		return "", "", "", nil, s.t("Guards and messaging are paused by the user.", "拦截和消息已被用户暂停。")
 	case t == nil:
-		return "", "", "", fmt.Sprintf(s.t("Session %s not found.", "没有会话 %s。"), code)
-	}
-	shared := false
-	for _, d := range s.Shared {
-		shared = shared || within(t.CwdKey, d)
-	}
-	switch {
-	case !shared:
-		return "", "", "", fmt.Sprintf(s.t(
-			"Transcript sharing is not enabled for this directory. Ask the user to run:\n%s share \"%s\"\nOr use swarm_send to ask the peer directly.",
-			"用户没有允许读取这个项目的对话内容。确实需要的话，请让用户在终端运行：%s share \"%s\"\n或者改用 swarm_send 直接问对方。",
-		), installed(t.Env), t.Cwd)
+		return "", "", "", nil, fmt.Sprintf(s.t("Session %s not found.", "没有会话 %s。"), code)
 	case t.Transcript == "":
-		return "", "", "", s.t("This session has no readable transcript file.", "这个会话没有可读的记录。")
+		return "", "", "", nil, s.t("This session has no readable transcript file.", "这个会话没有可读的记录。")
+	}
+	if !covered(t.CwdKey, s.Shared) {
+		ok, ask, problem := s.permit(Ask{
+			Kind: askRead, Session: from.Key, Dir: commandDir(t.Cwd, t.Env, from.Env), DirKey: t.CwdKey, Peer: t.Code,
+			Sig: signature(askRead, t.Key),
+		}, s.readText(from, t))
+		if !ok {
+			return "", "", "", ask, problem
+		}
 	}
 	s.logx("read", from.Key, s.short(t), "", "", t.Key)
-	return t.Agent, t.Env, t.Transcript, ""
-}
-
-// installed 是装好的程序在某个环境里的写法（安装程序不改 PATH）。
-func installed(env string) string {
-	if env == "windows" {
-		return `%USERPROFILE%\.swarm-bridge\bin\swarm-bridge.exe`
-	}
-	return "~/.swarm-bridge/bin/swarm-bridge"
+	return t.Agent, t.Env, t.Transcript, nil, ""
 }

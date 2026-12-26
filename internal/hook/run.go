@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -17,6 +18,7 @@ import (
 	"github.com/Mostro-Complexity/swarm-bridge/internal/config"
 	"github.com/Mostro-Complexity/swarm-bridge/internal/gitop"
 	"github.com/Mostro-Complexity/swarm-bridge/internal/hub"
+	"github.com/Mostro-Complexity/swarm-bridge/internal/i18n"
 	"github.com/Mostro-Complexity/swarm-bridge/internal/paths"
 	"github.com/Mostro-Complexity/swarm-bridge/internal/proto"
 	"github.com/Mostro-Complexity/swarm-bridge/internal/wake"
@@ -82,6 +84,9 @@ func (r *runner) file(p, cwd string) proto.File {
 	return f
 }
 
+// ours 认出本程序送进会话的提示：别的会话发来的消息，或者新开会话的任务（括号里是任务编号）。
+var ours = regexp.MustCompile(regexp.QuoteMeta(hub.Marker) + `(?:(?:message|消息) msg-|(?:task|任务) (spawn-\w+))`)
+
 // Run 处理一次 hook 调用并返回要写到标准输出的内容。任何内部错误都放行。
 func Run(agent string, data []byte) (out []byte) {
 	cfg := config.Load()
@@ -122,7 +127,9 @@ func Run(agent string, data []byte) (out []byte) {
 		}
 	}
 	if in.Prompt != "" && in.Kind == proto.Prompt {
-		if r.event.Injected = strings.Contains(in.Prompt, hub.Marker+"消息 msg-") || strings.Contains(in.Prompt, hub.Marker+"message msg-") || strings.Contains(in.Prompt, hub.Marker+"task spawn-") || strings.Contains(in.Prompt, hub.Marker+"任务 spawn-"); !r.event.Injected {
+		if m := ours.FindStringSubmatch(in.Prompt); m != nil {
+			r.event.Injected, r.event.Spawn = true, m[1]
+		} else {
 			r.event.Title = Title(in.Prompt)
 		}
 	}
@@ -151,7 +158,33 @@ func Run(agent string, data []byte) (out []byte) {
 			}
 		}
 	}
+	if in.Kind == proto.PreShell && deny == "" {
+		deny = selfApproval(in.Command, cfg.Lang)
+	}
 	return Render(agent, in.Event, deny, r.notes, cfg.AntigravityPass)
+}
+
+// selfApproval 拦下 agent 自己运行放行命令：该由用户在确认框里点头，或者自己到终端里运行。
+// 不经过中枢判断，这样中枢没响应时也拦得住。
+func selfApproval(command, lang string) string {
+	for _, args := range gitop.Runs(command, "swarm-bridge") {
+		if len(args) == 0 {
+			continue
+		}
+		tool := "swarm_spawn"
+		switch args[0] {
+		case "allow-spawn", "spawn":
+		case "share":
+			tool = "swarm_read"
+		default:
+			continue
+		}
+		return fmt.Sprintf(i18n.TL(lang,
+			"Swarm Bridge blocked this command: `swarm-bridge %s` is the user's decision, so an agent cannot run it. Call the %s tool instead, which asks the user to confirm in this chat when the app supports it. Otherwise show the user the command and let them run it in a terminal.",
+			"Swarm Bridge 拦下了这条命令：`swarm-bridge %s` 要由用户决定，agent 不能自己运行。请改用 %s 工具，应用支持时它会在对话里请用户确认；不支持就把命令告诉用户，由用户在终端里运行。",
+		), args[0], tool)
+	}
+	return ""
 }
 
 func (r *runner) stamps(files []proto.File) map[string]string {

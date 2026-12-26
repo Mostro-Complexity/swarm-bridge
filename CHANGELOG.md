@@ -8,6 +8,22 @@ Swarm Bridge uses a 3-part version scheme (`X.Y.Z`):
 
 ## [Unreleased]
 
+### Added
+- **Approve in the chat, not in a terminal**: when an agent calls `swarm_spawn` or `swarm_read` for a directory you have not allowed, Claude Code and Codex now show a confirmation in the conversation: who asks, the directory (Windows or which WSL distro), and the task. Pick "just this once" or "always for this directory", and the same tool call carries on. "Always" is the same list as `allow-spawn` / `share`, so the panel shows it and `disallow-spawn` / `unshare` removes it. A whole drive or home directory can only be allowed once. After a no, that session does not ask about the same directory again until you write something or 15 minutes pass. Where no confirmation can be shown (Antigravity, Codex with approvals set to `never`, `claude -p`, `codex exec`), the agent gives you the command as before. Claude Desktop shows it only in a turn you started yourself; if it closes the question unseen, the log says "confirmation not shown" instead of blaming you, and the agent asks you to write something so it can ask again.
+- **Agents cannot approve themselves**: an agent that runs `swarm-bridge allow-spawn`, `share` or `spawn` in its own shell is stopped by the hook and pointed to the tool that asks you.
+- **Spawning across Windows and WSL**: a new session now starts in the environment that owns the directory. A WSL session can start Codex or Claude in a Windows project with the Windows CLI and its own settings (a Windows session can do the same in a WSL distro). Pass `C:\proj` from WSL, or `\\wsl.localhost\<distro>\home\u\proj` from Windows; a `/mnt/c/...` path still starts the session inside WSL. An `allow-spawn` entry applies from both sides. The other side only starts jobs the Hub has already approved (internal `spawn-launch` command; each job can be claimed once and expires after 10 minutes), and a failed start there is reported back with the reason. A directory that cannot be reached (for example a Windows path on a Linux-only machine) is reported before anything is started.
+
+### Changed
+- **Codex no longer asks before an agent messages another agent**: `swarm_send`, `swarm_reply` and `swarm_goal` now carry the MCP marks for "changes nothing, stays on this machine". `swarm_spawn` and `swarm_override` still go through the app's own approval.
+
+### Fixed
+- **New sessions could not report back**: a session started with `swarm_spawn` was told to send its result to the session that asked for it, but the call was always refused, because nobody can approve tools in a background session. It now works with both Codex and Claude, also where the hooks are not trusted yet and the new session has no code of its own: it then signs with its job id, which is good for nothing but writing to its requester. The same id also works as an address for the new session.
+- **The limits did not reach new sessions**: each one started counting from zero, so sessions starting sessions were held back only by the hourly limit. A new session now continues its requester's count. Nesting (at most 3 levels) and back-and-forth (at most 6 hops without user input, messages and new sessions together) are counted separately, so handing out tasks one after another is not mistaken for nesting, and a result can always be sent back.
+- **Windows paths given inside WSL**: `swarm_spawn`, `swarm-bridge spawn`, `allow-spawn`, `share`, `exclude` and friends now recognise `C:\proj` / `C:/proj` when run in WSL. They used to be treated as a relative path and glued to the current directory (`/home/you/repo/C:\proj`), so a spawn was refused with the wrong path and the commands in the refusal pointed at the wrong directory.
+- **"Started" when it was not**: a new session that quits right after starting (for example not signed in, or Codex in a directory that is not a Git repository) is now reported as failed, with the reason. If the `claude` or `codex` command is not installed, the agent says so without asking you to confirm first.
+- A Claude session was shown as waiting for approval after it had only signed in, or after you had already answered a question from an MCP server.
+- The commands in a spawn refusal now use a form that resolves to the same directory in any terminal: `C:/proj` for a Windows directory, `//wsl.localhost/<distro>/...` for a WSL directory seen from Windows.
+
 ## [0.3.3] - 2026-12-21
 
 ### Fixed

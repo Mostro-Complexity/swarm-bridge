@@ -38,6 +38,8 @@ def make_mock(name):
         "        stdin_text = sys.stdin.buffer.read().decode('utf-8', 'replace')\n"
         "    except Exception as e:\n"
         "        stdin_err = repr(e)\n"
+        "if 'QUIT-NOW' in stdin_text:\n"
+        "    print('Not inside a trusted directory'); sys.exit(4)\n"
         f"open({SPAWN_LOG!r}, 'a', encoding='utf-8').write(json.dumps({{'tool': {name!r}, 'cwd': os.getcwd(), 'args': sys.argv[1:], 'stdin': stdin_text, 'stdin_err': stdin_err}}) + '\\n')\n"
         f"print('MOCK_{name.upper()}_OK')\n"
     )
@@ -116,19 +118,32 @@ def invocations():
     return [json.loads(line) for line in open(SPAWN_LOG, encoding="utf-8") if line.strip()]
 
 class MCP:
-    def __init__(self):
+    """With `answer`, the client declares that it can show confirmations and answers each one with it,
+    after `think` seconds: people need a moment, an app that answers for them does not."""
+
+    def __init__(self, answer=None, think=1.2):
         self.p = subprocess.Popen(
             [BIN, "mcp"], env=ENV, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
             text=True, encoding="utf-8", errors="replace"
         )
-        self.n = 0
-        self.rpc("initialize", {"protocolVersion": "2025-06-18"})
+        self.n, self.answer, self.think, self.asked = 0, answer, think, []
+        self.rpc("initialize", {"protocolVersion": "2025-06-18", "capabilities": {"elicitation": {}} if answer else {}})
+
+    def send(self, m):
+        self.p.stdin.write(json.dumps({"jsonrpc": "2.0", **m}) + "\n")
+        self.p.stdin.flush()
 
     def rpc(self, method, params):
         self.n += 1
-        self.p.stdin.write(json.dumps({"jsonrpc": "2.0", "id": self.n, "method": method, "params": params}) + "\n")
-        self.p.stdin.flush()
-        return json.loads(self.p.stdout.readline())["result"]
+        self.send({"id": self.n, "method": method, "params": params})
+        while True:
+            m = json.loads(self.p.stdout.readline())
+            if m.get("method") == "elicitation/create":
+                self.asked.append(m["params"])
+                time.sleep(self.think)
+                self.send({"id": m["id"], "result": self.answer})
+            elif m.get("id") == self.n:
+                return m["result"]
 
     def tool(self, name, **args):
         return self.rpc("tools/call", {"name": name, "arguments": args})["content"][0]["text"]
@@ -252,9 +267,26 @@ try:
     check("swarm_spawn launches mock codex detached", "Started Codex (spawn-" in out_cx, out_cx)
     check("mock codex received framed prompt via stdin", wait_for(lambda: any(x["tool"] == "codex" and "-" in x["args"] and "Write edge-case tests" in x.get("stdin", "") and "NOT direct user approval" in x.get("stdin", "") for x in invocations())), invocations())
 
+    # The new session reports back, whether or not its hooks ran and gave it a session code
+    sid = re.search(r"spawn-\w+", out_cx).group(0)
+    task = next((x["stdin"] for x in invocations() if "Write edge-case tests" in x.get("stdin", "")), "")
+    check("the task says how to report back, also without a session code", f'to="{cl_code}"' in task and f"if you were not given one, pass {sid}" in task, task)
+    report = mcp.tool("swarm_send", me=sid, to=cl_code, text="Edge tests: 12 added, all green")
+    got = hook("claude", {"hook_event_name": "PostToolUse", "session_id": "cl-en", "cwd": REPO, "tool_name": "Edit", "tool_input": {"file_path": app_path}, "tool_use_id": "e1"})
+    check("a new session without a code can report to its requester", report.startswith("Sent msg-") and "12 added, all green" in got and sid in got, (report, got))
+    check("the job id is no use for writing to others", "Unknown session code" in mcp.tool("swarm_send", me=sid, to=cx_code, text="hi"))
+    child = re.search(r"session code is (\w+)", hook("codex", {"hook_event_name": "UserPromptSubmit", "session_id": "cx-child", "cwd": REPO, "prompt": task}))
+    out = mcp.tool("swarm_send", me=cl_code, to=sid, text="Also cover CRLF")
+    check("once it has registered, the job id reaches the new session", bool(child) and out.startswith("Sent msg-"), out)
+
     out_cl = mcp.tool("swarm_spawn", me=cx_code, agent="claude", dir=REPO, prompt="Review auth changes")
     check("swarm_spawn launches mock claude detached", "Started Claude (spawn-" in out_cl, out_cl)
     check("mock claude received -p framed prompt via stdin", wait_for(lambda: any(x["tool"] == "claude" and "-p" in x["args"] and "Review auth changes" in x.get("stdin", "") and "NOT direct user approval" in x.get("stdin", "") for x in invocations())), invocations())
+
+    allowed = next((x["args"][x["args"].index("--allowedTools") + 1] for x in invocations() if x["tool"] == "claude" and "--allowedTools" in x["args"]), "")
+    check("a new claude may talk to its peers, but not start sessions or force its way past a block", "mcp__swarm__swarm_send" in allowed and "swarm_spawn" not in allowed and "swarm_override" not in allowed, allowed)
+    notes = {t["name"]: t.get("annotations", {}) for t in tools}
+    check("tools tell the app which calls are harmless", notes["swarm_send"].get("destructiveHint") is False and notes["swarm_send"].get("openWorldHint") is False and not notes["swarm_spawn"], notes)
 
     # Antigravity sidecar spawn
     no_sidecar = mcp.tool("swarm_spawn", me=cl_code, agent="antigravity", dir=REPO, prompt="Audit OpenAPI spec", title="OpenAPI audit")
@@ -282,6 +314,52 @@ try:
     denied_again = mcp.tool("swarm_spawn", me=cl_code, agent="codex", dir=REPO, prompt="Should fail now")
     check("swarm_spawn denied after disallow-spawn", "allow-spawn" in denied_again, denied_again)
 
+    # In-chat confirmation: the user answers a dialog and the same tool call carries on
+    ui = MCP(answer={"action": "decline"})
+    try:
+        ask = dict(me=cx_code, agent="codex", dir=REPO, prompt="Benchmark the parser")
+        out = ui.tool("swarm_spawn", **ask)
+        shown = ui.asked[0]["message"] if ui.asked else ""
+        check("confirmation says who, where and what", all(x in shown for x in (cx_code, "Codex", "repo", '"Benchmark the parser"')), ui.asked)
+        check("a declined spawn is not started", "did not approve" in out and "Started" not in out, out)
+        out = ui.tool("swarm_spawn", **ask)
+        check("a declined spawn does not ask again", len(ui.asked) == 1 and "did not approve" in out, (ui.asked, out))
+        hook("codex", {"hook_event_name": "UserPromptSubmit", "session_id": "cx-en", "cwd": REPO, "prompt": "Yes, please start it"})
+        ui.answer = {"action": "accept", "content": {}}
+        out = ui.tool("swarm_spawn", **ask)
+        check("an empty accept is not a yes", len(ui.asked) == 2 and "Started" not in out, (len(ui.asked), out))
+        hook("codex", {"hook_event_name": "UserPromptSubmit", "session_id": "cx-en", "cwd": REPO, "prompt": "I said yes"})
+        ui.answer = {"action": "accept", "content": {"decision": "once"}}
+        out = ui.tool("swarm_spawn", **ask)
+        check("allowing once starts it within the same call", len(ui.asked) == 3 and "Started Codex (spawn-" in out, out)
+        check("the confirmed task reaches codex", wait_for(lambda: any("Benchmark the parser" in x.get("stdin", "") for x in invocations())), invocations())
+        # Desktop apps close the question themselves in a turn that the user did not start
+        ui.answer, ui.think = {"action": "cancel"}, 0
+        out = ui.tool("swarm_spawn", **ask)
+        check("a question the app never showed is not called a refusal", "has not seen the question" in out and "did not approve" not in out and "allow-spawn" in out, out)
+        hook("codex", {"hook_event_name": "UserPromptSubmit", "session_id": "cx-en", "cwd": REPO, "prompt": "Try again"})
+        ui.asked.pop()
+        ui.answer = {"action": "accept", "content": {"decision": "always"}}
+        out = ui.tool("swarm_spawn", **ask)
+        check("allowing once covers one session only", len(ui.asked) == 4 and "Started Codex" in out, (len(ui.asked), out))
+        out = ui.tool("swarm_spawn", **ask)
+        check("allowing always stops the questions", len(ui.asked) == 4 and "Started Codex" in out, (len(ui.asked), out))
+    finally:
+        ui.close()
+    rc, st_out, _ = run(BIN, "status")
+    check("status logs the decisions without the task", all(x in st_out for x in ("not approved", "allowed once", "confirmation not shown")) and "Benchmark the parser" not in st_out, st_out)
+    rc, out, _ = run(BIN, "disallow-spawn", REPO)
+    check("disallow-spawn also revokes a directory allowed in the chat", rc == 0 and "repo" not in out, out)
+    for cmd in (f'swarm-bridge allow-spawn "{REPO}"', f'swarm-bridge spawn codex "{REPO}" "x"', "swarm-bridge share ."):
+        out = hook("claude", {"hook_event_name": "PreToolUse", "session_id": "cl-en", "cwd": REPO, "tool_name": "Bash", "tool_input": {"command": cmd}, "tool_use_id": "self"})
+        check("an agent cannot approve itself: " + " ".join(cmd.split()[:2]), '"deny"' in out and "is the user's decision" in out, out)
+
+    # A session that quits right after starting is a failure, not "Started"
+    rc, out, err = run(BIN, "spawn", "codex", REPO, "QUIT-NOW")
+    check("a session that quits at once is reported as failed, with its reason", rc == 1 and "Not inside a trusted directory" in err and "Started" not in out, (rc, out, err))
+    rc, st_out, _ = run(BIN, "status")
+    check("status shows the failed start", "spawn failed" in st_out and "Not inside a trusted directory" in st_out, st_out)
+
     # 4. Bilingual Local Web Panel API + Spawns in snapshot
     rc, p_out, _ = run(BIN, "panel")
     m_url = re.search(r"http://\S+", p_out)
@@ -291,6 +369,7 @@ try:
     check("Panel HTML includes EN/ZH language toggle", 'id="langBtn"' in page and "Spawned Sessions" in page and "新开会话" in page)
     req = urllib.request.Request(base + "/panel/rpc", json.dumps({"op": "snapshot", "lang": "en"}).encode(), {"Authorization": "Bearer " + tok})
     snap = json.loads(json.loads(urllib.request.build_opener(urllib.request.ProxyHandler({})).open(req, timeout=5).read().decode())["text"])
+    check("Panel history shows confirmations", {"approve", "decline", "unseen"} <= {h["KindCode"] for h in snap.get("History", [])}, snap.get("History"))
     check("Panel snapshot exposes StateCode, StatusCode, and Spawns", len(snap.get("Spawns", [])) >= 3 and snap["Sessions"][0].get("StateCode") in ("running", "idle", "waiting"), snap)
 
     def panel_rpc(op):

@@ -144,8 +144,14 @@ func Parse(agent string, data []byte) *Input {
 	case "PostToolUseFailure":
 		in.Kind, in.Failed = toolKind(edit, shell, proto.PostEdit, proto.PostShell), true
 	case "Notification":
-		// Claude 空闲一分钟也会发通知；那不是在等用户批准什么。
-		if r.NotifyType == "idle_prompt" || strings.Contains(r.Message, "waiting for your input") {
+		// 只有这几种是在等用户点头或回答；空闲、登录成功、用户已经回答了确认框等等都不是。
+		switch r.NotifyType {
+		case "permission_prompt", "elicitation_dialog", "elicitation_url_dialog", "agent_needs_input":
+		case "":
+			if strings.Contains(r.Message, "waiting for your input") {
+				return nil
+			}
+		default:
 			return nil
 		}
 		in.Kind = proto.Waiting

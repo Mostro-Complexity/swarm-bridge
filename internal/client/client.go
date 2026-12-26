@@ -139,3 +139,10 @@ func post(ctx context.Context, q proto.Request) (proto.Response, error) {
 	}
 	return r, nil
 }
+
+// reap 在后台等进程结束，把结果放进返回的通道。
+func reap(cmd *exec.Cmd) <-chan error {
+	exited := make(chan error, 1)
+	go func() { exited <- cmd.Wait() }()
+	return exited
+}

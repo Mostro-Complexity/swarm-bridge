@@ -59,6 +59,55 @@ func (c Ctx) Abs(p, cwd string) string {
 	return clean(p)
 }
 
+// Dir 描述用户或 agent 给出的一个目录：它属于哪个环境、在那个环境里怎么写、跨环境的 key 是什么。
+type Dir struct {
+	Path string // 斜杠形式的绝对路径，按拥有它的环境的写法：C:/x、/home/u/x
+	Key  string // 跨环境归一的 key；allow-spawn、share 等设置里存的就是它
+	Env  string // 拥有这个目录的环境：windows | linux | wsl:<发行版>
+}
+
+// Locate 解析一个目录，不碰文件系统。写出盘符的路径（C:\x、C:/x）属于 Windows，
+// \\wsl.localhost\<发行版>\x 属于那个发行版，其余的属于调用方自己的环境。
+// 所以在 WSL 里给出 Windows 路径，不会再被当成相对路径拼到当前目录后面。
+// 在 WSL 里写 /mnt/c/x 仍然属于 WSL：它指向的是 Windows 的文件，但按字面意思是 WSL 里的路径。
+func (c Ctx) Locate(p, cwd string) Dir {
+	abs := c.Abs(p, cwd)
+	if abs == "" {
+		return Dir{}
+	}
+	d := Dir{Path: abs, Env: c.Env, Key: c.Key(abs)}
+	switch m := uncWSL.FindStringSubmatch(abs); {
+	case drive.MatchString(abs):
+		d.Env, d.Path = "windows", strings.ToUpper(abs[:1])+abs[1:]
+	case m != nil:
+		rest := m[2]
+		if rest == "" {
+			rest = "/"
+		}
+		if w, ok := winPath(rest, "/mnt/"); ok {
+			d.Env, d.Path = "windows", w
+			break
+		}
+		d.Env, d.Path = "wsl:"+m[1], rest
+		if c.isWSL() && strings.EqualFold(d.Env, c.Env) {
+			d.Env = c.Env // 同一个发行版，沿用中枢记下的写法
+		}
+	case strings.HasPrefix(abs, "//"):
+		d.Env = "windows" // 其它 UNC 路径是 Windows 的网络共享
+	}
+	return d
+}
+
+// LocateResolved 和 Locate 一样，但 key 是解开符号链接以后算的，这样同一个目录不管从哪条链接进来都对得上。
+// Path 保持用户给的写法：在哪里启动会话，就按用户指定的那条路径。
+func (c Ctx) LocateResolved(p, cwd string) Dir {
+	d := c.Locate(p, cwd)
+	if d.Path != "" {
+		d.Key = c.Locate(Resolve(c.Abs(p, cwd)), cwd).Key
+	}
+	return d
+}
+
 // Key 返回跨环境唯一的归一路径。
 func (c Ctx) Key(abs string) string {
 	a := c.slash(abs)
@@ -97,23 +146,41 @@ func (c Ctx) Key(abs string) string {
 	return a
 }
 
-func (c Ctx) mounted(p, root string) (string, bool) {
+// splitMount 拆开 /mnt/c/x 这样的挂载路径，返回盘符和盘内路径。
+func splitMount(p, root string) (letter, tail string, ok bool) {
 	if root == "" {
 		root = "/mnt/"
 	}
 	root = strings.TrimRight(root, "/") + "/"
 	if !strings.HasPrefix(p, root) {
-		return "", false
+		return "", "", false
 	}
 	rest := p[len(root):]
 	if len(rest) == 0 || (len(rest) > 1 && rest[1] != '/') {
-		return "", false
+		return "", "", false
 	}
-	tail := rest[1:]
+	tail = rest[1:]
 	if tail == "" {
 		tail = "/"
 	}
-	return strings.ToLower(rest[:1] + ":" + tail), true
+	return rest[:1], tail, true
+}
+
+func (c Ctx) mounted(p, root string) (string, bool) {
+	l, tail, ok := splitMount(p, root)
+	if !ok {
+		return "", false
+	}
+	return strings.ToLower(l + ":" + tail), true
+}
+
+// winPath 把 /mnt/c/x 换回 Windows 的写法 C:/x。
+func winPath(p, root string) (string, bool) {
+	l, tail, ok := splitMount(p, root)
+	if !ok {
+		return "", false
+	}
+	return strings.ToUpper(l) + ":" + tail, true
 }
 
 // Local 把 key 换成本进程能访问的路径；别的发行版里的文件访问不到时返回 false。
